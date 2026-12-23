@@ -3,11 +3,10 @@
 
 It fails when:
   - a relative link or image in any Markdown file does not resolve, or a #heading anchor does not exist
-  - a file a README visual's page source refers to is missing, or the visual generator is incomplete
-  - a README visual is missing one of its four renders (dark and light, wide and phone), or the README
-    does not use all four
+  - a README image is missing its dark or its light render, is not switched with <picture>, or its
+    generator is incomplete
   - an image in docs/readme is not used anywhere (the social preview card is the one exception: it is
-    uploaded in the repository settings and linked from no page)
+    uploaded in the repository settings and linked from no page), or the card is not 1280 x 640
   - a template is missing one of its required sections
   - a size budget is broken (per file, docs/readme, whole repository)
   - a text file contains a machine path, a private network address or right-to-left script
@@ -23,18 +22,18 @@ ROOT = Path(__file__).resolve().parent.parent
 os.chdir(ROOT)
 
 MAX_FILE = 2_000_000          # bytes, any single file
-MAX_README_VISUALS = 8_000_000
+MAX_README_VISUALS = 3_000_000
 MAX_REPO = 25_000_000
-TEXT_EXT = {'.md', '.html', '.css', '.js', '.cjs', '.mjs', '.py', '.sh', '.yml', '.yaml', '.json', '.csv', '.txt'}
+TEXT_EXT = {'.md', '.py', '.sh', '.yml', '.yaml', '.json', '.csv', '.txt', '.toml', '.svg', '.cfg', '.ini', ''}
 
 TEMPLATES = {
     'templates/delivery-checklist.md': ['The deliverables matrix', 'Checks before calling it delivered', 'Archive'],
 }
 
-# GitHub shows a link ending in one of these only in that colour mode; they are not heading anchors
-THEME_FRAGMENTS = {'gh-dark-mode-only', 'gh-light-mode-only'}
-VARIANTS = ('-dark', '-light', '-dark-phone', '-light-phone')
-GENERATOR = ['build.sh', 'terminals.py', 'capture.cjs', 'render.cjs', 'scene.html', 'scene.js', 'layouts.js']
+# every README image exists as NAME-dark.EXT and NAME-light.EXT and is switched by the reader's colour scheme
+VARIANTS = ('-dark', '-light')
+GENERATOR = ['build.py', 'session.py']
+SESSION = Path('docs/readme/session.txt')    # the hero's text, as the tools printed it; the tests compare it
 SOCIAL = Path('docs/readme/social.png')      # GitHub's social preview: 1280 x 640, set in Settings, linked from no page
 
 errors = []
@@ -103,8 +102,9 @@ for md in md_files:
             continue
         links_checked += 1
         target, _, frag = url.partition('#')
-        if frag in THEME_FRAGMENTS:
-            frag = ''
+        if frag in ('gh-dark-mode-only', 'gh-light-mode-only'):
+            err(f'{md}: {url} switches by URL fragment; use <picture> with prefers-color-scheme')
+            continue
         dest = (md.parent / target).resolve() if target else (ROOT / md).resolve()
         if not dest.exists():
             err(f'{md}: link to missing file {url}')
@@ -118,37 +118,38 @@ for md in md_files:
             elif frag not in anchors_of(dest):
                 err(f'{md}: missing anchor #{frag} in {dest.relative_to(ROOT)}')
 
-# 2. README visuals: the generator, its page sources, and four renders of every visual
+# 2. README images: the generator, and a dark and a light render of each, switched with <picture>
 src_dir = Path('docs/readme/src')
 readme = Path('README.md').read_text(encoding='utf-8')
 for name in GENERATOR:
     if not (src_dir / name).exists():
-        err(f'{src_dir}/{name} is missing (the README visuals could not be rebuilt)')
-for page in sorted(src_dir.glob('pages/*.html')):
-    html = page.read_text(encoding='utf-8')
-    for ref in re.findall(r'(?:src|href)="([^"]+)"|url\(([^)]+)\)', html):
-        ref = (ref[0] or ref[1]).strip('\'"')
-        if re.match(r'^[a-z]+:', ref) or ref.startswith('#') or '${' in ref:
-            continue
-        if not (page.parent / ref).exists():
-            err(f'{page}: missing {ref}')
-used_in_readme = set(re.findall(r'docs/readme/([\w-]+)\.webp', readme))
-visuals = sorted({re.sub(r'-(dark|light)(-phone)?$', '', n) for n in used_in_readme})
+        err(f'{src_dir}/{name} is missing (the README images could not be rebuilt)')
+if not SESSION.exists():
+    err(f'{SESSION} is missing (run make shots)')
+used_in_readme = set(re.findall(r'docs/readme/([\w-]+\.(?:webp|svg|png))', readme))
+visuals = sorted({re.sub(r'-(dark|light)(\.\w+)$', r'\2', n) for n in used_in_readme})
 for name in visuals:
-    for v in VARIANTS:
-        out = Path(f'docs/readme/{name}{v}.webp')
-        if not out.exists():
-            err(f'{out} is missing (run docs/readme/src/build.sh)')
-        elif f'{name}{v}' not in used_in_readme:
-            err(f'README.md does not use {out}')
+    stem, ext = os.path.splitext(name)
+    dark, light = (f'docs/readme/{stem}{v}{ext}' for v in VARIANTS)
+    for out in (dark, light):
+        if not Path(out).exists():
+            err(f'{out} is missing (run make shots)')
+    block = (rf'<picture>\s*<source media="\(prefers-color-scheme: dark\)" srcset="{re.escape(dark)}">\s*'
+             rf'<img src="{re.escape(light)}" alt="[^"]{{40,}}" width="840">\s*</picture>')
+    if not re.search(block, readme):
+        err(f'README.md: {name} is not a <picture> with a dark source, a light <img>, alt text and width="840"')
 
-# 3. No unused images
-for folder in ('docs/readme',):
-    for p in Path(folder).glob('*'):
-        if p.suffix in {'.webp', '.png', '.jpg'} and p.resolve() not in used_images and p != SOCIAL:
-            err(f'{p} is not used by any page or visual')
+# 3. No unused images, and the social card is the size GitHub asks for
+for p in Path('docs/readme').glob('*'):
+    if p.suffix in {'.webp', '.png', '.jpg', '.svg'} and p.resolve() not in used_images and p != SOCIAL:
+        err(f'{p} is not used by any page')
 if not SOCIAL.exists():
-    err(f'{SOCIAL} is missing (run ONLY=social docs/readme/src/build.sh)')
+    err(f'{SOCIAL} is missing (run make shots)')
+else:
+    head = SOCIAL.read_bytes()[:24]
+    size = (int.from_bytes(head[16:20], 'big'), int.from_bytes(head[20:24], 'big')) if head[:8] == b'\x89PNG\r\n\x1a\n' else None
+    if size != (1280, 640):
+        err(f'{SOCIAL} is {size}, not 1280 x 640')
 
 # 4. Templates
 for path, sections in TEMPLATES.items():
@@ -192,8 +193,8 @@ for f in files:
             err(f'{f}:{i}: right-to-left script')
 
 print(f'{len(md_files)} Markdown files, {links_checked} relative links ({anchors_checked} anchors), '
-      f'{len(visuals)} visuals, {len(used_images)} images, {len(TEMPLATES)} templates, '
-      f'{total / 1e6:.1f} MB tracked ({readme_visuals / 1e6:.1f} MB of README visuals)')
+      f'{len(visuals)} README images in dark and light, {len(TEMPLATES)} templates, '
+      f'{total / 1e6:.1f} MB tracked ({readme_visuals / 1e3:.0f} KB in docs/readme)')
 if errors:
     print(f'\n{len(errors)} problem(s):')
     for e in errors:

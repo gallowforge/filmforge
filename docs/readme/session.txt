@@ -1,0 +1,18 @@
+$ cd examples/the-lantern-moth && T=../../tools
+$ python3 $T/shotlist.py validate shotlist.yaml --ledger continuity.yaml
+ok: 6 shots, no problems
+$ python3 $T/budget.py shotlist.yaml --production production.yaml | tail -2
+credits 70.00, reserve 5% -> spendable 66.50; spent so far 33.30, left 36.70
+FITS: 27.42 credits to spare (room for 7 more paintings with retakes)
+$ python3 $T/ledger.py prompts continuity.yaml --prompts prompts \
+    --style style-lock.yaml --shotlist shotlist.yaml
+ERROR   s03: moth's scale lock is missing ("its wingspan equals a child's open hand,
+        never smaller than a palm and never larger than a face")
+prompts (6 checked): 1 error(s), 0 warning(s)
+$ python3 $T/production.py spend 2.75 --item s03 --production production.yaml
+REFUSED: the prompts do not pass the lint
+  fix the gate first, or pass --force "reason" (the reason is logged)
+$ python3 $T/archive.py build . --require archive-required.txt
+18 files, 40.1 KB hashed into ./MANIFEST.sha256
+  required deliverables: 10/10 present
+manifest digest ed69e4eb99a17662...  COMPLETE

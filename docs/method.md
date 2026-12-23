@@ -1,6 +1,6 @@
 # The method
 
-Seven stages, each with its rule. Only two of them spend credits (the paintings and the score); the rest is post, measurement and paper. Each rule below says what it is, why it saves credits, what enforces it, and how it shows in [The Lantern Moth](../examples/the-lantern-moth/), the repository's worked example in text. Every tool output quoted here is what the tools print when run on that folder.
+Seven rules, in the order a film meets them. Credits are spent on two things only, the paintings (character sheets and set plates included) and the score; the rest is post, measurement and paper. Each rule below says what it is, why it saves credits, what enforces it, and how it shows in [The Lantern Moth](../examples/the-lantern-moth/), the repository's worked example in text. Every terminal session here was run in that folder, and the tests run each one again and compare it with this page.
 
 ## 1. Story first
 
@@ -12,9 +12,10 @@ Seven stages, each with its rule. Only two of them spend credits (the paintings 
 
 **On The Lantern Moth.** Six shots validate, and the plan fits with room to spare:
 
-```text
+```console
+$ python3 ../../tools/shotlist.py validate shotlist.yaml --ledger continuity.yaml
 ok: 6 shots, no problems
-
+$ python3 ../../tools/budget.py shotlist.yaml --production production.yaml | tail -10
 stage   base  with retakes
 -----  -----  ------------
 style   8.25         11.82
@@ -22,6 +23,7 @@ score   5.80          5.80
 paint  16.50         21.45
 total  30.55         39.08
 
+tiers: full plan 39.08 (fits)   painted holds only 39.08 (fits)   must-haves only 39.08 (fits)
 credits 70.00, reserve 5% -> spendable 66.50; spent so far 33.30, left 36.70
 FITS: 27.42 credits to spare (room for 7 more paintings with retakes)
 ```
@@ -36,10 +38,13 @@ FITS: 27.42 credits to spare (room for 7 more paintings with retakes)
 
 **On The Lantern Moth.** The ledger is consistent, and the lint catches the one prompt that lost its scale lock:
 
-```text
+```console
+$ python3 ../../tools/ledger.py check continuity.yaml --shotlist shotlist.yaml
 continuity: ok
-
-ERROR   s03: moth's scale lock is missing ("its wingspan equals a child's open hand, never smaller than a palm and never larger than a face")
+$ python3 ../../tools/ledger.py prompts continuity.yaml --prompts prompts \
+    --style style-lock.yaml --shotlist shotlist.yaml
+ERROR   s03: moth's scale lock is missing ("its wingspan equals a child's open hand,
+        never smaller than a palm and never larger than a face")
 prompts (6 checked): 1 error(s), 0 warning(s)
 ```
 
@@ -113,9 +118,11 @@ A 720p phone copy around 1 Mbps that sends in a chat app without recompression. 
 
 **On The Lantern Moth.** The pre-production pack the paint stage needs, hashed and proved:
 
-```text
-17 files, 36.8 KB hashed into ./MANIFEST.sha256
+```console
+$ python3 ../../tools/archive.py build . --require archive-required.txt
+18 files, 40.1 KB hashed into ./MANIFEST.sha256
   required deliverables: 10/10 present
-manifest digest c3ffbd3c199747c7...  COMPLETE
-OK: 17 files checked, 0 missing, 0 changed, 0 not in the manifest
+manifest digest ed69e4eb99a17662...  COMPLETE
+$ python3 ../../tools/archive.py verify .
+OK: 18 files checked, 0 missing, 0 changed, 0 not in the manifest
 ```
