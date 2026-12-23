@@ -335,6 +335,6 @@ CI runs the tests on Python 3.10 with the oldest versions of the dependencies th
 
 Reporting a vulnerability: [SECURITY.md](SECURITY.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md). Issues and pull requests are welcome: run `make verify` first, and change a rule in its skill and in [docs/method.md](docs/method.md) together.
 
-MIT, see [LICENSE](LICENSE).
+MIT, see [LICENSE](LICENSE). The film artwork, frames, pages, music and stories shown in `docs/` are not covered by it: see [NOTICE](NOTICE).
 
 Made by Ali Husain: [gallowforge.github.io](https://gallowforge.github.io).
