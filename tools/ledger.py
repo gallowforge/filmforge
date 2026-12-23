@@ -302,9 +302,9 @@ def main(argv=None):
         E, W, n = lint_prompts(led, sl, fk.load_yaml(a.style), a.prompts)
         label = f"prompts ({n} checked)"
     for m in E:
-        print(f"ERROR   {m}")
+        print(fk.finding("ERROR", m))
     for m in W:
-        print(f"warning {m}")
+        print(fk.finding("warning", m))
     print(f"{label}: " + ("ok" if not E and not W else f"{len(E)} error(s), {len(W)} warning(s)"))
     return 1 if E else 0
 

@@ -7,8 +7,20 @@ commands in order rebuilds every deliverable after any change.
 
 ## 4K master
 
-Encode with the GPU's HEVC encoder through VAAPI at constant QP 18, then remux with the `hvc1` tag so Apple players
-accept it. Two steps, because writing `hvc1` during a VAAPI encode can produce a file that will not decode; the
+HEVC, tagged `hvc1` so Apple players accept it, tagged BT.709, with the mix as mixed. There are two ways to encode
+it, and they give the same deliverable.
+
+**On any machine (software encoder).** One command, no GPU needed; slower, and the reference for quality:
+
+```text
+ffmpeg -i film/master_export.mov -i audio/full_mix.wav -map 0:v -map 1:a \
+  -vf "setparams=color_primaries=bt709:color_trc=bt709:colorspace=bt709,format=yuv420p" \
+  -c:v libx265 -preset medium -crf 18 -tag:v hvc1 -c:a aac -b:a 320k -shortest -movflags +faststart \
+  film/<Title>_4K.mp4
+```
+
+**On Linux with a GPU that has a VAAPI HEVC encoder (faster).** Encode at constant QP 18, then remux with the
+`hvc1` tag. Two steps, because writing `hvc1` during a VAAPI encode can produce a file that will not decode; the
 remux with `-c copy` is clean.
 
 ```text
@@ -19,8 +31,13 @@ ffmpeg -i film/master_raw.mp4 -c copy -tag:v hvc1 -movflags +faststart film/<Tit
 ```
 
 - `setparams` tags the frames BT.709 before the encode, so the colour tags reach the file.
-- `/dev/dri/renderD128` is the first render node; `ls -l /dev/dri/by-path/` shows which card each node belongs to.
-- No VAAPI encoder: H.264 instead, libx264 `-preset medium -crf 18 -pix_fmt yuv420p`, the same audio, `+faststart`.
+- `/dev/dri/renderD128` is the first render node; `ls -l /dev/dri/by-path/` shows which card each node belongs to,
+  and `ffmpeg -h encoder=hevc_vaapi` says whether this ffmpeg has the encoder at all.
+- Other hardware encoders (`hevc_nvenc` on NVIDIA, `hevc_videotoolbox` on macOS) take the place of `hevc_vaapi`
+  with their own quality option and without `hwupload`. Check the result with `ffprobe` as below: the settings
+  here were proven with libx265 and VAAPI only.
+- No HEVC encoder at all: H.264 instead, libx264 `-preset medium -crf 18 -pix_fmt yuv420p`, the same audio,
+  `+faststart`.
 - Audio: the mix as AAC 320k, cut to the picture's length (`-shortest`).
 - Delete `master_raw.mp4` once the tagged file passes its checks.
 

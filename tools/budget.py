@@ -9,6 +9,7 @@ Examples
   budget.py shotlist.yaml --credits 70
   budget.py shotlist.yaml --production production.yaml          # credits and spend so far from the state file
   budget.py shotlist.yaml --credits 70 --retake 0 --json plan.json
+  budget.py shotlist.yaml --credits 25 --prices my-prices.yaml  # another provider or plan: your own price table
   budget.py --prices                                             # print the price table
 
 Exit code: 0 when the plan fits inside the credits minus the reserve, 2 when it does not, 1 on bad input.
@@ -142,7 +143,8 @@ def compute(sl, prices, credits=None, reserve_pct=None, retake=None, spent=0.0):
         for t in tiers:
             t["fits"] = t["total"] <= spendable + 1e-9
         u = unit_cost(prices, prices["defaults"]["painting"]) * (1 + float(prices.get("policy", {}).get("retake", {}).get("painting", 0.3)))
-        res["room_paintings"] = int(max(0.0, res["margin"]) // u) if u > 0 else None
+        # whole paintings that fit in the margin; the 1e-9 keeps 0.70 / 0.10 at 7 whatever the float sum gave
+        res["room_paintings"] = int((max(0.0, res["margin"]) + 1e-9) // u) if u > 0 else None
         if not res["fits"]:
             res["fit_plan"] = fit_plan(items, prices, spendable)
     return res
@@ -176,7 +178,7 @@ def fit_plan(items, prices, spendable):
                 i["retake"] = mn
                 i["with_retakes"] = i["base"] * (1 + mn)
         if before - total() > 1e-6:
-            steps.append(dict(action=f"lower the retake buffer to {int(mn * 100)}% (fix more slips in code)",
+            steps.append(dict(action=f"lower the retake buffer to {int(round(mn * 100))}% (fix more slips in code)",
                               saved=round(before - total(), 2)))
     # 3. drop optional shots, then optional assets (priority 3 before 2, most expensive first)
     for src in ("shot", "asset"):
@@ -245,7 +247,7 @@ def main(argv=None):
     p = argparse.ArgumentParser(description=__doc__.split("\n")[0], epilog=__doc__.split("\n", 2)[2],
                                 formatter_class=argparse.RawDescriptionHelpFormatter)
     p.add_argument("shotlist", nargs="?", help="shot list YAML (shots plus assets)")
-    p.add_argument("--prices", nargs="?", const="__show__", help="price table YAML (default config/prices.yaml); alone: print it")
+    p.add_argument("--prices", nargs="?", const="__show__", help="price table YAML (default: the production's budget.prices, then $FORGE_PRICES, then config/prices.yaml); alone: print it")
     p.add_argument("--credits", type=float, help="credits available for this production")
     p.add_argument("--production", help="read credits_available and spend so far from production.yaml")
     p.add_argument("--reserve", type=float, help="reserve percent (default from the price table)")
@@ -253,7 +255,7 @@ def main(argv=None):
     p.add_argument("--json", help="write the plan as JSON")
     a = p.parse_args(argv)
 
-    prices_path = a.prices if a.prices and a.prices != "__show__" else fk.default_prices()
+    prices_path = fk.prices_path(a.prices if a.prices != "__show__" else None, a.production)
     prices = fk.load_yaml(prices_path)
     if a.prices == "__show__" or not a.shotlist:
         rows = [[k, v.get("per"), (f"{v['credits']:g}" + (f" / {v['seconds']}s" if v.get("per") == "clip" else

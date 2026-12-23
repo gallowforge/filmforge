@@ -82,6 +82,10 @@ Fill `production.yaml` (title, logline, format, budget, files, deliverables), re
 
 - **Prices** live in `config/prices.yaml`. Re-check them against the live list before the first spend of a
   production; `~` in budget.py's output marks an estimate that must be re-quoted before money moves.
+- **Another provider or plan:** the table that ships is one provider's credit prices, kept as an example. Ask
+  which models the user has and what each costs, write them into a `prices.yaml` beside production.yaml in the
+  same format, and name it under `budget.prices`; every tool then prices the film from it. The unit is whatever
+  the user is billed in, as long as the ceiling uses the same one.
 - **Plan before spending:** `python3 scripts/budget.py shotlist.yaml --production production.yaml`. It lists every
   billable item, the spend per stage, a 30% repaint buffer on paintings, the 5% reserve, three tiers (full plan,
   painted holds only, must-haves only) and, when over, the cheapest changes that make it fit. Exit code 2 = over.

@@ -58,3 +58,52 @@ def test_example_fits_its_credits():
     sl = fk.load_yaml(os.path.join(EXAMPLE, "shotlist.yaml"))
     res = B.compute(sl, PRICES, credits=70)
     assert res["fits"] and res["room_paintings"] >= 1
+
+
+def test_another_provider_and_unit_from_its_own_price_table():
+    """A film on other models, billed in dollars: named on the command line, or once in production.yaml."""
+    other = os.path.join(FIXTURES, "other_prices.yaml")
+    sl = {"title": "t", "assets": [{"id": "sheet_a", "kind": "sheet"}, {"id": "score", "kind": "music", "seconds": 60}],
+          "shots": [{"id": "a", "dur": 4, "kind": "painting", "beat": "x"},
+                    {"id": "b", "dur": 10, "kind": "video", "beat": "y"}]}
+    res = B.compute(sl, fk.load_yaml(other), credits=10)
+    by = {i["id"]: i for i in res["items"]}
+    assert by["a"]["model"] == "example-image-pro" and abs(by["a"]["with_retakes"] - 0.08 * 1.25) < 1e-9
+    assert abs(by["score"]["base"] - 0.24) < 1e-9
+    video = [i for i in res["items"] if i["kind"] == "video"][0]
+    assert abs(video["base"] - 2.40) < 1e-9                       # 10 s on an 8 s model is two whole clips
+    assert abs(res["spendable"] - 9.0) < 1e-9 and res["fits"]     # this table's own 10% reserve
+
+
+def test_room_for_more_paintings_is_a_whole_count_on_every_python():
+    """0.70 to spare at 0.10 a painting is room for 7. Summing floats can leave 0.6999999; the count must not drop."""
+    from helpers import EXAMPLE
+    sl = fk.load_yaml(os.path.join(EXAMPLE, "shotlist.yaml"))
+    res = B.compute(sl, fk.load_yaml(os.path.join(FIXTURES, "other_prices.yaml")), credits=2)
+    assert abs(res["margin"] - 0.70) < 1e-9 and res["room_paintings"] == 7
+
+
+def test_a_production_names_its_price_table_once():
+    import shutil
+
+    from helpers import copy_example, tmpdir
+
+    import production as P
+    with tmpdir() as d:
+        film = copy_example(d)
+        prod = os.path.join(film, "production.yaml")
+        assert fk.prices_path(production=prod) == fk.default_prices()
+        shutil.copy(os.path.join(FIXTURES, "other_prices.yaml"), os.path.join(film, "my-prices.yaml"))
+        state = fk.load_yaml(prod)
+        state["budget"]["prices"] = "my-prices.yaml"
+        fk.dump_yaml(state, prod)
+        sl = fk.load_yaml(os.path.join(film, "shotlist.yaml"))
+        for item in sl.get("assets", []) + sl["shots"]:
+            item.pop("model", None)                                # the example names no model; make sure of it
+        fk.dump_yaml(sl, os.path.join(film, "shotlist.yaml"))
+        assert fk.prices_path(production=prod) == os.path.join(film, "my-prices.yaml")
+        assert fk.prices_path("explicit.yaml", prod) == "explicit.yaml"
+        text = P.cmd_status(P.Prod(prod))
+        # two sheets 0.24, the plate 0.10, 40 s of score 0.16, six paintings 0.60: 1.10 in this table's unit
+        assert "plan 1.10" in text, text
+        assert B.main([os.path.join(film, "shotlist.yaml"), "--production", prod]) == 0

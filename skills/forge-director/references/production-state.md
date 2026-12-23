@@ -12,6 +12,7 @@ The one state file. Everything the director needs to know about a production is 
 | `format.runtime_target` | seconds | What the story is sized to |
 | `budget.credits_available` | number | The ceiling for this film |
 | `budget.reserve_pct` | number | Never planned into (default 5) |
+| `budget.prices` | path | Optional: this film's own price table, relative to production.yaml (another provider or plan). Without it the tools read `$FORGE_PRICES`, then `config/prices.yaml` |
 | `budget.approved_by` | text | Who approved the ceiling; the brief gate needs it |
 | `budget.spent` | list | `{stage, item, credits, note?, forced?}` appended by `production.py spend` |
 | `files.<key>` | path | Where each artefact lives, relative to production.yaml. Keys the gates use: bible, screenplay, shotlist, style_lock, ledger, score_brief, score, beatmap, prompts, paintings, qa, preview, mix, deliverables, archive, lessons |

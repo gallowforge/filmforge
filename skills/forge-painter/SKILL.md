@@ -70,7 +70,8 @@ or scale lock, a prop or state anchor, a forbidden-colour clause, or contains a 
 spend` refuses paint-stage spends while it fails. On The Lantern Moth's prompts it finds exactly one fault:
 
 ```text
-ERROR   s03: moth's scale lock is missing ("its wingspan equals a child's open hand, never smaller than a palm and never larger than a face")
+ERROR   s03: moth's scale lock is missing ("its wingspan equals a child's open hand,
+        never smaller than a palm and never larger than a face")
 prompts (6 checked): 1 error(s), 0 warning(s)
 ```
 

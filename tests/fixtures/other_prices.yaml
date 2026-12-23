@@ -1,0 +1,40 @@
+# A price table for a different provider, billed in dollars instead of credits: invented models and prices, used
+# by the tests to prove nothing in the tools depends on the table that ships.
+models:
+  example-image-pro:
+    per: image
+    credits: 0.08
+    live: true
+    use: paintings, sheets and plates
+  example-music:
+    per: second
+    credits: 0.004
+    live: true
+    use: the score
+  example-video:
+    per: clip
+    seconds: 8
+    credits: 1.20
+    live: false
+    use: motion between keyframes
+
+defaults:
+  painting: example-image-pro
+  sheet: example-image-pro
+  plate: example-image-pro
+  proof: example-image-pro
+  music: example-music
+  video: example-video
+  code: code
+  reuse: code
+
+policy:
+  reserve_pct: 10
+  retake:
+    painting: 0.25
+    sheet: 0.5
+    plate: 0.25
+    proof: 0.5
+    video: 0.5
+    music: 0.0
+  min_retake: 0.1

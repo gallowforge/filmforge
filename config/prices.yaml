@@ -1,21 +1,28 @@
-# prices.yaml: what every generation costs, in Higgsfield credits.
+# prices.yaml: what every generation costs.
 #
-# `live: true` prices were read from Higgsfield's live price list. `live: false` prices are estimates from
+# The table that ships is a worked example: one provider's credit prices (Higgsfield's) as they stood when each
+# line was read. Your provider, plan and models will differ, and prices change, so treat it as a format to fill in:
+#   - edit this file, or keep your own and name it: `budget.py --prices my-prices.yaml`, `budget.prices:` in a
+#     film's production.yaml, or the FORGE_PRICES environment variable
+#   - add a model under `models:` and point a kind at it under `defaults:`; a shot or asset can also name its own
+#     with `model:`
+#   - the unit is whatever you are billed in (credits, dollars, tokens). The tools only add and compare, so keep
+#     the price table and `budget.credits_available` in the same unit; the reports say "credits" for it
+#
+# `live: true` prices were read from the provider's live price list. `live: false` prices are estimates from
 # earlier quotes or blog posts; budget.py marks them with a "~" so nobody spends against a guess.
-# Prices change. Re-check the live list before a production's first spend and update this file.
+# Re-check the live list before a production's first spend and update this file.
 #
-# per: image   -> credits for one image
-# per: second  -> credits per second of output (music, voice, video)
-# per: clip    -> credits for one clip of `seconds` length; longer shots are billed in whole clips
-
-currency: credits
+# per: image   -> price of one image
+# per: second  -> price per second of output (music, voice, video)
+# per: clip    -> price of one clip of `seconds` length; longer shots are billed in whole clips
 
 models:
   gpt-image-2.5-high-2k:
     per: image
     credits: 2.75
     live: true
-    use: paintings, character sheets, set plates (the house style lock)
+    use: paintings, character sheets, set plates
   gpt-image-2.5-medium-2k:
     per: image
     credits: 1.0
@@ -70,7 +77,3 @@ policy:
     video: 0.5
     music: 0.0            # takes are planned explicitly (takes: 2) instead
   min_retake: 0.15        # the lowest retake buffer the fit plan may fall back to
-
-# monthly allowances, for "what fits" questions
-plans:
-  basic: 70

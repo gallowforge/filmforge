@@ -5,7 +5,8 @@ logline: "<one sentence: who wants what, and what it costs them>"
 format: {width: 3840, height: 2160, fps: 24, aspect: "16:9", runtime_target: 60}
 
 budget:
-  credits_available: 70          # the ceiling for this film, set by whoever pays
+  credits_available: 0           # the ceiling for this film, set by whoever pays, in the unit you are billed in
+  # prices: prices.yaml          # your own price table beside this file (another provider or plan); default: the one that ships
   reserve_pct: 5                 # never planned into
   approved_by: <who>             # the one question asked once per film: the ceiling
   spent: []                      # production.py spend appends {stage, item, credits, note}

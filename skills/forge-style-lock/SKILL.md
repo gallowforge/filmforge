@@ -16,7 +16,9 @@ Paths: `scripts/`, `templates/` and `config/` below are folders inside this skil
 
 Choose once and never mix within a film. The default for painted films: GPT Image 2.5, high quality, 2K, 16:9
 (2.75 credits a painting), upscaled to 4K in post. A picture book can use medium quality (about 1 credit) because
-pages are seen smaller and still. Record it under `model:` with the price table's `model_id`.
+pages are seen smaller and still. Record it under `model:` with the price table's `model_id`. Any image model
+that takes reference images works: if the user has another, lock that one and its setting instead, and add its
+price to the film's price table.
 
 If the look is undecided, paint the same proof frame in two or three candidate looks (cheap) and choose by eye at
 100%. Do not lock on a thumbnail.

@@ -19,7 +19,7 @@ encoded with ffmpeg:
 
 | Deliverable | Made from | Settings |
 | --- | --- | --- |
-| 4K master | the editor's 4K export | 3840x2160 at the shot list's fps; HEVC Main through VAAPI (`hevc_vaapi`) at constant QP 18, tagged BT.709, then remuxed with `-c copy -tag:v hvc1` so Apple players accept it; without VAAPI, H.264 (libx264, preset medium, CRF 18, yuv420p); AAC 320k; `+faststart` |
+| 4K master | the editor's 4K export | 3840x2160 at the shot list's fps; HEVC Main tagged `hvc1` (so Apple players accept it) and BT.709: libx265 at CRF 18 on any machine, or on Linux a GPU encoder through VAAPI (`hevc_vaapi`) at constant QP 18, then remuxed with `-c copy -tag:v hvc1`; with no HEVC encoder, H.264 (libx264, preset medium, CRF 18, yuv420p); AAC 320k; `+faststart` |
 | 1080p for posting | the master | Lanczos to 1920x1080, libx264 preset slow, CRF 16, High profile, yuv420p; the mix normalised to -14 LUFS and -1.5 dBTP by a two-pass linear loudnorm; AAC 320k; `+faststart` |
 | Phone copy | the posting copy | Lanczos to 1280x720 with light denoise (`hqdn3d=1.2:1.2:3:3`), libx264 at 900k (maxrate 1400k, buffer 2800k), AAC 128k; small enough to send in a chat |
 | Covers | the master | 3 or 4 of the strongest frames at 4K, PNG, plus JPG for posting; readable at phone size |
@@ -107,7 +107,7 @@ the retro (forge-director).
 | Apple devices refuse the HEVC master | Missing `hvc1` tag: remux with `ffmpeg -i in.mp4 -c copy -tag:v hvc1 out.mp4` |
 | The HEVC master will not decode | `hvc1` was written during the VAAPI encode: encode without the tag, then remux with `-c copy -tag:v hvc1` |
 | The TV stutters over Wi-Fi | Bitrate too high (`ffprobe` prints it): encode the master again at a higher QP (a smaller file) |
-| HEVC was wanted but there is no VAAPI encoder | `ffmpeg -h encoder=hevc_vaapi` and `ls /dev/dri` show what the machine has; otherwise deliver the H.264 master |
+| There is no VAAPI encoder (not Linux, or no GPU encoder) | Use the libx265 command in references/deliverables.md: the same master, encoded on the CPU. `ffmpeg -h encoder=hevc_vaapi` and `ls /dev/dri` show what a Linux machine has |
 | Posting platform turns it down or clips it | Not normalised: post the two-pass copy (-14 LUFS, -1.5 dBTP, linear), not the master |
 | Phone copy too big to send | Re-encode it from the posting copy at a lower `-b:v` (references/deliverables.md), or shorten; keep 720p |
 | verify reports CHANGED | Someone edited a delivered file: restore it from a proven copy, or rebuild and re-sign |

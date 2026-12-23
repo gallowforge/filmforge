@@ -6,6 +6,7 @@ tools work the same from the repository (tools/) and from an installed skill (sc
 import os
 import re
 import sys
+import textwrap
 
 import numpy as np
 import yaml
@@ -40,6 +41,19 @@ def default_prices():
     if env:
         return env
     return os.path.join(ROOT, "config", "prices.yaml")
+
+
+def prices_path(explicit=None, production=None):
+    """Which price table to use. In order: the one named on the command line; the one the production names in
+    production.yaml (`budget.prices`, a path relative to that file); $FORGE_PRICES; the table that ships.
+    So a film on another provider or plan carries its own prices and every tool reads them."""
+    if explicit:
+        return explicit
+    if production and os.path.exists(production):
+        named = (load_yaml(production).get("budget") or {}).get("prices")
+        if named:
+            return os.path.join(os.path.dirname(os.path.abspath(production)), named)
+    return default_prices()
 
 
 def natural_key(s):
@@ -113,6 +127,13 @@ def fmt_time(s, decimals=1):
     return f"{m}:{int(round(rest)):02d}"
 
 
+def finding(tag, text, width=88):
+    """One finding as the tools print it: the tag in an eight-column gutter, the text wrapped at `width` columns
+    with a hanging indent, so a long lock or rule reads in a terminal instead of running off it."""
+    return textwrap.fill(text, width=width, initial_indent=f"{tag:<8}", subsequent_indent=" " * 8,
+                         break_long_words=False, break_on_hyphens=False)
+
+
 def table(rows, header=None, align=None):
     """Plain aligned text table. align: string of 'l'/'r' per column."""
     rows = [[str(c) for c in r] for r in rows]
@@ -129,7 +150,7 @@ def table(rows, header=None, align=None):
         cells = [c.rjust(w[i]) if align[i] == "r" else c.ljust(w[i]) for i, c in enumerate(r)]
         lines.append("  ".join(cells).rstrip())
         if header and k == 0:
-            lines.append("  ".join("-" * x for x in w))
+            lines.append("  ".join("-" * x for x in w).rstrip())
     return "\n".join(lines)
 
 
@@ -241,6 +262,7 @@ THEME = dict(
 )
 
 _FONT_CACHE = {}
+_FONT_FILES = {}
 _SANS = ["Inter-Regular.ttf", "Inter.ttf", "DejaVuSans.ttf", "LiberationSans-Regular.ttf", "Arial.ttf",
          "Helvetica.ttc", "NotoSans-Regular.ttf"]
 _SANS_BOLD = ["Inter-SemiBold.ttf", "Inter-Bold.ttf", "DejaVuSans-Bold.ttf", "LiberationSans-Bold.ttf",
@@ -253,14 +275,17 @@ _FONT_DIRS = ["/usr/share/fonts", "/usr/local/share/fonts", os.path.expanduser("
 
 
 def _find_font(names):
-    for d in _FONT_DIRS:
-        if not os.path.isdir(d):
-            continue
-        for dirpath, _, files in os.walk(d):
-            low = {f.lower(): f for f in files}
-            for n in names:
-                if n.lower() in low:
-                    return os.path.join(dirpath, low[n.lower()])
+    """The first name in the list that is installed. The list is in order of preference, so the folders are
+    indexed once and the names decide, not the order the folders happen to be walked in."""
+    if not _FONT_FILES:
+        for d in _FONT_DIRS:
+            if os.path.isdir(d):
+                for dirpath, _, files in os.walk(d):
+                    for f in files:
+                        _FONT_FILES.setdefault(f.lower(), os.path.join(dirpath, f))
+    for n in names:
+        if n.lower() in _FONT_FILES:
+            return _FONT_FILES[n.lower()]
     return None
 
 

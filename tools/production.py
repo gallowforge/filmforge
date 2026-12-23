@@ -16,6 +16,7 @@ No credit is spent in a stage until every earlier stage has passed its gate.
 import argparse
 import json
 import os
+import re
 import sys
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
@@ -26,6 +27,11 @@ SKILL = {"brief": "forge-director", "story": "forge-story", "style": "forge-styl
          "paint": "forge-painter + forge-frame-qa", "motion": "forge-motion", "sound": "forge-sound",
          "deliver": "forge-deliver", "retro": "forge-director"}
 NEEDS_SIGNOFF = {"style", "motion", "deliver"}
+
+
+def filled(v):
+    """True when a field holds a real value: not empty and not a template placeholder such as <Title>."""
+    return bool(v) and not re.fullmatch(r"\s*<[^<>]*>\s*", str(v))
 
 
 class Prod:
@@ -74,12 +80,12 @@ def gate(p, st):
     rel = lambda k: (d.get("files") or {}).get(k, f"<files.{k}>")  # noqa: E731
     if st == "brief":
         fm = d.get("format") or {}
-        c(d.get("title"), "the film has a title", "set title: in production.yaml")
+        c(filled(d.get("title")), "the film has a title", "set title: in production.yaml")
         c(fm.get("width") and fm.get("height") and fm.get("fps"), "format is set (width, height, fps)",
           "set format: {width: 3840, height: 2160, fps: 24}")
         c(float(d["budget"].get("credits_available", 0) or 0) > 0, "the credit ceiling is set",
           "set budget.credits_available to the credits this film may use")
-        c(d["budget"].get("approved_by"), "the owner of the credits approved the ceiling",
+        c(filled(d["budget"].get("approved_by")), "the owner of the credits approved the ceiling",
           "the person who pays sets budget.approved_by (one question, once per film)")
         c(d.get("deliverables"), "deliverables are listed", "list deliverables: (master-4k, posting-1080p, phone, ...)")
     elif st == "story":
@@ -91,14 +97,14 @@ def gate(p, st):
             c(not E, f"shot list validates ({fk.plural(len(E), 'error')}, {fk.plural(len(W), 'warning')})",
               f"forge-story: python3 scripts/shotlist.py validate {rel('shotlist')}")
             import budget as B
-            prices = fk.load_yaml(fk.default_prices())
+            prices = fk.load_yaml(fk.prices_path(production=p.path))
             try:
                 res = B.compute(sl, prices, float(d["budget"].get("credits_available", 0) or 0),
                                 d["budget"].get("reserve_pct"))
                 c(res["fits"], f"the plan fits the credits ({res['total']:.2f} planned of {res['spendable']:.2f} spendable)",
                   f"forge-story: python3 scripts/budget.py {rel('shotlist')} --production production.yaml, then cut to fit")
             except (KeyError, ValueError) as e:
-                c(False, f"the plan can be priced ({e})", "fix the model names in the shot list or config/prices.yaml")
+                c(False, f"the plan can be priced ({e})", "fix the model names in the shot list or the price table")
     elif st == "style":
         c(p.exists("style_lock"), f"style lock exists ({rel('style_lock')})", "forge-style-lock: write it from templates/style-lock.yaml")
         if p.exists("style_lock"):
@@ -236,7 +242,7 @@ def cmd_status(p):
     if sl:
         try:
             import budget as B
-            r = B.compute(sl, fk.load_yaml(fk.default_prices()), avail, res_pct)
+            r = B.compute(sl, fk.load_yaml(fk.prices_path(production=p.path)), avail, res_pct)
             line += f"; plan {r['total']:.2f}" + (" (fits)" if r["fits"] else " (OVER BUDGET)")
         except (KeyError, ValueError):
             pass

@@ -309,9 +309,9 @@ def main(argv=None):
     if a.cmd == "validate":
         E, W = validate(sl, fk.load_yaml(a.ledger) if a.ledger else None)
         for m in E:
-            print(f"ERROR   {m}")
+            print(fk.finding("ERROR", m))
         for m in W:
-            print(f"warning {m}")
+            print(fk.finding("warning", m))
         n = len(fk.shots_of(sl))
         if not E and not W:
             print(f"ok: {n} shots, no problems")
