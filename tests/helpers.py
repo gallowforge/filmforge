@@ -36,9 +36,10 @@ def write_wav(path, x, sr=22050):
     return path
 
 
-def click_track(path, bpm=100.0, dur=30.0, sr=22050, accent=4, silence=None, change_at=None, seed=0):
+def click_track(path, bpm=100.0, dur=30.0, sr=22050, accent=4, silence=None, change_at=None, seed=0, lead=0.0):
     """Clicks on every beat (beat one of each bar louder, with a low thump), optional silence span and a timbre
-    change (a sustained chord enters) at change_at. Returns the true beat times."""
+    change (a sustained chord enters) at change_at. The first click is `lead` seconds in. Returns the true beat
+    times."""
     rng = np.random.default_rng(seed)
     n = int(dur * sr)
     x = np.zeros(n)
@@ -46,8 +47,8 @@ def click_track(path, bpm=100.0, dur=30.0, sr=22050, accent=4, silence=None, cha
     period = 60.0 / bpm
     beats = []
     k = 0
-    while k * period < dur - 0.05:
-        tb = k * period
+    while lead + k * period < dur - 0.05:
+        tb = lead + k * period
         if not (silence and silence[0] <= tb < silence[1]):
             i = int(round(tb * sr))
             m = min(n - i, int(0.05 * sr))
@@ -64,6 +65,45 @@ def click_track(path, bpm=100.0, dur=30.0, sr=22050, accent=4, silence=None, cha
         x += np.where(t >= change_at, pad, 0.0)
     if silence:
         x[(t >= silence[0]) & (t < silence[1])] = 0.0
+    write_wav(path, x, sr)
+    return beats
+
+
+def plucked_track(path, bpm=90.0, dur=40.0, sr=22050, meter=4, jitter_ms=0.0, noise_db=-50.0, lead=0.5, seed=0):
+    """A small band with a known pulse: a plucked chord on every beat (4 ms attack; beat one of each bar adds a
+    low note), a soft pluck on every off-beat, a held pad under everything and a white-noise floor. With
+    jitter_ms, every beat is played early or late by a random amount, as a player would. The first beat is
+    `lead` seconds in. Returns the true beat times."""
+    rng = np.random.default_rng(seed)
+    n = int(dur * sr)
+    x = np.zeros(n)
+    t = np.arange(n) / sr
+    period = 60.0 / bpm
+    chords = [(220.0, 277.18, 329.63), (196.0, 246.94, 293.66), (174.61, 220.0, 261.63), (196.0, 246.94, 293.66)]
+
+    def pluck(at, freqs, amp, decay):
+        i = int(round(at * sr))
+        m = min(n - i, int(1.2 * sr))
+        if m <= 0:
+            return
+        k = np.arange(m)
+        env = np.minimum(1.0, k / (0.004 * sr)) * np.exp(-k / (decay * sr))
+        x[i:i + m] += amp * env * sum(np.sin(2 * np.pi * f * h * k / sr) / h for f in freqs for h in (1, 2, 3))
+
+    beats = []
+    k = 0
+    while lead + k * period < dur - 0.3:
+        tb = lead + k * period + (rng.normal(0.0, jitter_ms / 1000.0) if jitter_ms else 0.0)
+        chord = chords[(k // meter) % len(chords)]
+        pluck(tb, chord, 0.5, 0.18)
+        if k % meter == 0:
+            pluck(tb, (chord[0] / 4,), 1.2, 0.30)
+        pluck(tb + period / 2, (chord[2] * 2,), 0.18, 0.08)
+        beats.append(tb)
+        k += 1
+    x += 0.04 * sum(np.sin(2 * np.pi * f * t) for f in (110.0, 164.81))
+    x /= np.abs(x).max()
+    x += 10 ** (noise_db / 20.0) * rng.standard_normal(n)
     write_wav(path, x, sr)
     return beats
 

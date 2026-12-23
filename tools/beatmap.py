@@ -107,7 +107,8 @@ def mel_bank(nb=40, fmin=30.0, fmax=8000.0):
 def features(a):
     """Frame-level log-mel energies (dB), RMS (dB), spectral-flux onset strength (all bands and bass only)."""
     pad = NFFT // 2
-    x = np.pad(a, (pad, pad))
+    # mirror the ends: padding with zeros makes a noise floor look like an onset in the first frames
+    x = np.pad(a, (pad, pad), mode="reflect") if len(a) > pad else np.pad(a, (pad, pad))
     frames = np.lib.stride_tricks.sliding_window_view(x, NFFT)[::HOP]
     n = len(frames)
     fb, centres = mel_bank()
@@ -184,7 +185,7 @@ def estimate_tempo(oenv, hint=90.0, lo=40.0, hi=220.0):
         b = bpm * m
         if lo <= b <= hi:
             alts.append(round(float(b), 2))
-    if rival and round(rival, 2) not in alts:
+    if rival and all(abs(rival - a) > 0.01 * a for a in alts):          # not the same tempo as one listed
         alts.append(round(rival, 2))
     return float(bpm), max(0.0, min(1.0, conf)), alts, (round(rival, 2) if ambiguous else None)
 
@@ -214,20 +215,48 @@ def track_beats(oenv, bpm, tightness=100.0):
             continue
         cand = cum[z[ok]] + txwt[ok]
         k = int(np.argmax(cand))
+        if cand[k] <= 0:                        # no earlier beat is worth following: the chain starts here
+            cum[i] = local[i]
+            continue
         cum[i] = local[i] + cand[k]
         back[i] = z[ok][k]
-    # the last beat: the last strong local maximum of the cumulative score
+    # The last beat: the last strong local maximum of the cumulative score that has an onset under it. The
+    # cumulative score also peaks one period after the last note (and on the click of a note cut off by the end
+    # of the file), and a chain started there steps over the real last beat. So a chain whose last beat is weak
+    # against its own beats is thrown away, and the next earlier maximum is tried.
     peaks = np.flatnonzero((cum[1:-1] > cum[:-2]) & (cum[1:-1] >= cum[2:])) + 1
     if len(peaks) == 0:
-        return np.array([])
-    med = np.median(cum[peaks])
-    good = peaks[cum[peaks] >= 0.5 * med]
-    i = int(good[-1]) if len(good) else int(peaks[-1])
-    beats = []
-    while i >= 0:
-        beats.append(i)
-        i = int(back[i])
-    return np.array(beats[::-1])
+        return np.array([], int)
+    strong = peaks[cum[peaks] >= 0.5 * np.median(cum[peaks])]
+    first = None
+    for i in (strong if len(strong) else peaks[-1:])[::-1]:
+        beats = []
+        while i >= 0:
+            beats.append(i)
+            i = int(back[i])
+        beats = np.array(beats[::-1])
+        if first is None:
+            first = beats
+        strength = local[beats]
+        weak = strength <= 0.5 * np.sqrt(np.mean(strength ** 2))
+        if not weak[-1]:
+            # the same rule at the head: a noise floor is enough to start the chain inside a lead-in
+            return beats[int(np.argmin(weak)):]
+    return first
+
+
+def grid_tempo(beats):
+    """The tempo of a beat grid: the Theil-Sen slope of beat time against beat number (the median slope over
+    every pair of beats). A gap where beats were dropped in a silence counts as the whole number of periods it
+    spans. The median of neighbouring intervals would be quantised to the analysis hop (1.7% of a beat at
+    90 BPM); the slope over the whole track is not, and one misplaced beat does not move it."""
+    gaps = np.diff(beats)
+    number = np.r_[0, np.cumsum(np.maximum(1, np.round(gaps / np.median(gaps))))]
+    if len(beats) > 1500:                               # pairs grow with the square: thin a very long grid
+        pick = np.linspace(0, len(beats) - 1, 1500).astype(int)
+        beats, number = np.asarray(beats)[pick], number[pick]
+    i, j = np.triu_indices(len(beats), 1)
+    return 60.0 / float(np.median((np.asarray(beats)[j] - np.asarray(beats)[i]) / (number[j] - number[i])))
 
 
 def pick_onsets(oenv, delta=0.07, wait_s=0.05):
@@ -305,11 +334,20 @@ def in_silence(t, spans, margin=0.0):
 
 # ---- structure ---------------------------------------------------------------------------------------------------------
 
+def _peak_near(x, reach):
+    """Running maximum over `reach` frames on each side."""
+    padded = np.pad(x, reach, mode="edge")
+    return np.lib.stride_tricks.sliding_window_view(padded, 2 * reach + 1).max(1)
+
+
 def downbeat_phase(beat_frames, bass, oenv, meter):
     if len(beat_frames) < meter * 2:
         return 0, 0.0
-    b = bass / (np.percentile(bass, 99) + 1e-12)
-    o = oenv / (np.percentile(oenv, 99) + 1e-12)
+    # The tracker places a beat on the smoothed onset curve, a few frames before or after the flux peak itself,
+    # so read each beat's strength as the peak within 46 ms of it, not the single frame under it.
+    reach = 4
+    b = _peak_near(bass / (np.percentile(bass, 99) + 1e-12), reach)
+    o = _peak_near(oenv / (np.percentile(oenv, 99) + 1e-12), reach)
     sc = []
     for ph in range(meter):
         idx = beat_frames[ph::meter]
@@ -370,10 +408,6 @@ def analyse(path, meter=4, bpm_hint=90.0, title=None, bpm_force=None):
     # drop beats that sit inside silence
     beat_frames = np.array([b for b in beat_frames if not in_silence(b / FPS, sil, margin=-0.05)], int)
     beats = beat_frames / FPS
-    if len(beats) > 3:
-        bpm_grid = 60.0 / np.median(np.diff(beats))
-    else:
-        bpm_grid = bpm or 0.0
     phase, dconf = downbeat_phase(beat_frames, feat["bass"], oenv, meter)
     downbeats = beats[phase::meter] if len(beats) else np.array([])
     raw_onsets = pick_onsets(oenv)
@@ -388,6 +422,7 @@ def analyse(path, meter=4, bpm_hint=90.0, title=None, bpm_force=None):
             snapped.append(ot[j] if abs(ot[j] - (b + shift)) <= 0.04 else b + shift)
         beats = np.array(snapped)
         downbeats = beats[phase::meter]
+    bpm_grid = grid_tempo(beats) if len(beats) > 3 else (bpm or 0.0)
     # the music re-enters on an attack: end each silence exactly there
     if onsets:
         ot = np.array([o[0] for o in onsets])
@@ -396,6 +431,7 @@ def analyse(path, meter=4, bpm_hint=90.0, title=None, bpm_force=None):
             near = ot[(ot >= s1 - 0.08) & (ot <= s1 + 0.12)]
             fixed.append((s0, float(near[0]) if len(near) else s1))
         sil = fixed
+    sil = [(s0, min(s1, dur)) for s0, s1 in sil]            # the last analysis frame can end past the last sample
 
     # hits: strong onsets with a real jump in level just after them
     hits = []
@@ -418,10 +454,12 @@ def analyse(path, meter=4, bpm_hint=90.0, title=None, bpm_force=None):
                 dedup[-1] = (t, s)
             continue
         dedup.append((t, s))
-    hits = [(t, min(1.0, s)) for t, s in dedup]
+    # keep the strongest, ranked before the strength is capped at 1: a hit out of a silence carries a bonus,
+    # and capping first would tie it with every loud note and let the earliest win
     keep = max(4, int(dur / 8))
-    if len(hits) > keep:
-        hits = sorted(sorted(hits, key=lambda h: -h[1])[:keep])
+    if len(dedup) > keep:
+        dedup = sorted(sorted(dedup, key=lambda h: -h[1])[:keep])
+    hits = [(t, min(1.0, s)) for t, s in dedup]
 
     # phrase boundaries: novelty on beat-synchronous features, plus silences
     bounds = []
