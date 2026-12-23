@@ -1,4 +1,5 @@
 import os
+import shutil
 
 from helpers import copy_example, paint_stand_ins, tmpdir
 
@@ -58,3 +59,48 @@ def test_fixing_the_prompt_clears_the_lint_check():
         assert res[0][0], res[0]                       # the lint passes with QA's corrected prompt
         st, act = P.next_action(p)
         assert "repaint" in act                         # the next action moves on to the repaint
+
+
+def test_score_stage_on_the_stand_in_score():
+    """The example ships no audio. Its stand-in score is built from the brief's numbers, and on it the tools must
+    find those numbers again: the tempo, the silence, the hit, and the cuts the shot list records."""
+    import runpy
+
+    import beatmap as B
+    with tmpdir() as d:
+        film = copy_example(d)
+        wav = os.path.join(film, "score", "score.wav")
+        runpy.run_path(os.path.join(film, "stand_in_score.py"))["main"](wav)
+        sl = os.path.join(film, "shotlist.yaml")
+        B.main([wav, "--shotlist", sl, "--end", "36.1667", "--intent", os.path.join(film, "intent.yaml"),
+                "--json", os.path.join(film, "score", "beatmap.json")])
+        import json
+        bm = json.load(open(os.path.join(film, "score", "beatmap.json")))
+        assert abs(bm["tempo"]["bpm"] - 120) < 0.3, bm["tempo"]
+        assert any(abs(a - 23.5) < 0.1 and abs(b - 24.0) < 0.02 for a, b in bm["silences"]), bm["silences"]
+        assert any(abs(t - 24.0) < 0.02 for t, _ in bm["hits"]), bm["hits"]
+        assert bm["intent"]["hits_ok"] == 1
+        shots = fk.shots_of(fk.load_yaml(sl))
+        plan = bm["cut_plan"]["shots"]
+        assert [p["cut"] for p in plan] == [s["cut"] for s in shots]
+        assert all(abs(p["dur"] - float(s["dur"])) < 0.005 for p, s in zip(plan, shots))
+        checks = P.gate(P.Prod(os.path.join(film, "production.yaml")), "score")
+        assert all(ok for ok, _, _ in checks), checks
+
+
+def test_a_production_straight_from_the_template_does_not_pass_its_first_gate():
+    here = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+    with tmpdir() as d:
+        path = os.path.join(d, "production.yaml")
+        shutil.copy(os.path.join(here, "templates", "production.yaml"), path)
+        failing = [msg for ok, msg, _ in P.gate(P.Prod(path), "brief") if not ok]
+        assert failing == ["the film has a title", "the credit ceiling is set",
+                           "the owner of the credits approved the ceiling"]
+        assert P.main(["advance", path]) == 1
+        assert "NEXT: [brief] the film has a title: NO." in P.cmd_status(P.Prod(path))
+        # filled in, it passes: any ceiling, in any unit
+        p = P.Prod(path)
+        p.d["title"] = "A Small Film"
+        p.d["budget"].update(credits_available=12.5, approved_by="Alex")
+        p.save()
+        assert all(ok for ok, _, _ in P.gate(P.Prod(path), "brief"))

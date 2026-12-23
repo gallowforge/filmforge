@@ -1,5 +1,6 @@
 # The Lantern Moth: shot list. Durations were provisional (6 s each) until the score was measured;
 # `shotlist.py retime` then moved every cut onto the music (the `cut:` field says what each cut landed on).
+# The `cut:` values here are what the tools give on the stand-in score (stand_in_score.py; see the README).
 title: The Lantern Moth
 fps: 24
 runtime_target: 36
@@ -22,7 +23,7 @@ shots:
   - id: s01
     scene: S1
     dur: 6
-    cut: hit
+    cut: downbeat
     kind: painting
     framing: extreme-wide
     beat: The dead lighthouse on its black headland; far out a tiny red sail pitches in the swell
@@ -59,7 +60,7 @@ shots:
   - id: s03
     scene: S2
     dur: 6
-    cut: downbeat
+    cut: hit
     kind: painting
     framing: close
     beat: The moth on her fingertip lights her face; she cups it to her chest and smiles for the first time
