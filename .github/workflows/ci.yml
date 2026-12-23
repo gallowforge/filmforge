@@ -12,13 +12,13 @@ jobs:
     name: docs, links and scripts
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
 
-      - name: Docs check (links, anchors, images, visuals, templates, budgets, hygiene)
+      - name: Docs check (links, anchors, README images, templates, budgets, hygiene)
         run: python scripts/check_docs.py
 
       - name: Compile every Python file
@@ -27,12 +27,12 @@ jobs:
       - name: Check shell scripts
         run: git ls-files -z '*.sh' | xargs -0 -r shellcheck
 
-      - uses: actions/setup-node@v5
+      - uses: actions/setup-node@v7
         with:
-          node-version: "22"
+          node-version: "24"
 
       - name: Markdown lint
-        run: npx --yes markdownlint-cli2@0.17.2 "**/*.md"
+        run: npx --yes markdownlint-cli2@0.25.0 "**/*.md"
 
       - name: External link check
         uses: lycheeverse/lychee-action@v2
@@ -41,17 +41,27 @@ jobs:
           fail: true
 
   tools:
-    name: tools, tests and installer
+    name: tools, tests and installers (Python ${{ matrix.python }}, ${{ matrix.deps }} dependencies)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: "3.10"
+            deps: oldest
+            packages: numpy==1.22.* Pillow==10.0.* PyYAML==6.0
+          - python: "3.15"
+            deps: newest
+            packages: -r requirements.txt
     steps:
-      - uses: actions/checkout@v5
+      - uses: actions/checkout@v7
 
-      - uses: actions/setup-python@v6
+      - uses: actions/setup-python@v7
         with:
-          python-version: "3.13"
+          python-version: ${{ matrix.python }}
 
       - name: Install the tools' dependencies (no GPU libraries)
-        run: python -m pip install -r requirements.txt pytest
+        run: python -m pip install ${{ matrix.packages }} pytest
 
       - name: Every tool answers --help
         run: for t in tools/*.py; do [ "$(basename "$t")" = forgekit.py ] || python "$t" --help > /dev/null; done
@@ -62,11 +72,5 @@ jobs:
       - name: Tests without pytest (plain runner)
         run: python tests/run_tests.py
 
-      - name: Installer, into a throwaway home folder
-        run: |
-          export HOME="$RUNNER_TEMP/home" && mkdir -p "$HOME"
-          ./install.sh
-          test "$(find "$HOME/.claude/skills" -mindepth 1 -maxdepth 1 -name 'forge-*' -type d | wc -l)" -eq 9
-          python "$HOME/.claude/skills/forge-director/scripts/budget.py" tests/fixtures/finish_plan.yaml --credits 70.71 --retake 0
-          ./install.sh --uninstall
-          test -z "$(ls -A "$HOME/.claude/skills")"
+      - name: Both installers, each into an empty home folder
+        run: PYTHON=python scripts/install_check.sh "$RUNNER_TEMP/install-check"

@@ -14,7 +14,7 @@ set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
 
 PY=${PYTHON:-python3}
-command -v "$PY" >/dev/null 2>&1 || { echo "install.sh: $PY not found; the tools need Python 3.9 or newer" >&2; exit 1; }
+command -v "$PY" >/dev/null 2>&1 || { echo "install.sh: $PY not found; the tools need Python 3.10 or newer" >&2; exit 1; }
 
 dest="$HOME/.claude/skills"
 mode=install

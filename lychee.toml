@@ -2,7 +2,9 @@
 max_retries = 4
 retry_wait_time = 5
 timeout = 30
+# the repository's own pages and badges answer only once it is public; the docs check covers the files they point at
 exclude = [
-  "^https://github\\.com/gallowforge/filmforge/actions",
-  "^https://github\\.com/gallowforge/filmforge/releases",
+  "^https://github\\.com/gallowforge/filmforge",
+  "^https://img\\.shields\\.io/github/",
+  "^mailto:",
 ]

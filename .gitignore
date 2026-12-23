@@ -3,6 +3,11 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .DS_Store
+# what the worked example writes when you run its sessions in place
+examples/*/score/
+examples/*/out/
+examples/*/MANIFEST.sha256
+examples/*/manifest.json
 # no generated audio either
 *.wav
 *.mp3
@@ -15,8 +20,7 @@ __pycache__/
 *.jpg
 *.jpeg
 *.webp
-# except the README's Glass images: the repository's own pages and the tools' real output, rendered,
+# except the README's two images, drawn from the tools' real output by docs/readme/src/build.py (make shots),
 # and the social preview card made by the same generator
 !docs/readme/*.webp
 !docs/readme/social.png
-docs/readme/build/
