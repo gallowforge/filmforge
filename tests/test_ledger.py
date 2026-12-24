@@ -374,7 +374,8 @@ rule red:   (applies to no shots)
 """, "")
         _greys(d, s1=128, s2=20)
         code, out, _ = said(LG.main, ["palette", L, "--paintings", d, "--shotlist", S])
-        assert code == 0 and out.endswith(f"\n\nwarning s3: no painting found in {d}\ncolour: 0 error(s), 1 warning(s)\n"), out
+        gone = fk.finding("warning", f"s3: no painting found in {d}")                # wrapped where the folder's name is long
+        assert code == 0 and out.endswith(f"\n\n{gone}\ncolour: 0 error(s), 1 warning(s)\n"), out
         assert out.startswith("shot  scene  file    palette  stops  dE  flags\n") and "palette" not in fk.load_yaml(L)["shots"]["s2"]
         led["colour"] = {"script": {"A": ["#ffffff"]}}
         fk.dump_yaml(led, L)
