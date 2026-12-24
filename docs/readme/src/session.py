@@ -68,7 +68,8 @@ def run(commands, cwd="."):
         script.append("{ " + cmd + "\n} 2>&1")
     script.append(f"printf '\\n{MARK}end\\n'")
     env = {"PATH": os.path.dirname(sys.executable) + os.pathsep + os.environ.get("PATH", ""),
-           "LC_ALL": "C", "COLUMNS": str(COLUMNS), "PYTHONDONTWRITEBYTECODE": "1"}
+           "LC_ALL": "C", "COLUMNS": str(COLUMNS), "PYTHONDONTWRITEBYTECODE": "1",
+           "OPENBLAS_NUM_THREADS": "1"}     # one thread each: the arrays are small, and a thread per core only spins
     with tempfile.TemporaryDirectory(prefix="forge-session-") as tmp:
         work = Path(tmp) / "filmforge"
         copy_repo(work)

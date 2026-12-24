@@ -125,7 +125,8 @@ def build(folder, require=None, shotlist=None, paintings=None, exclude=(), jobs=
     files, skipped = walk(folder, pats)
     req = []
     if require:
-        req = [line.strip() for line in open(require, encoding="utf-8") if line.strip() and not line.startswith("#")]
+        lines = [line.strip() for line in open(require, encoding="utf-8")]
+        req = [line for line in lines if line and not line.startswith("#")]
     miss = required_missing(folder, files, req)
     miss_shots = shotlist_missing(folder, shotlist, paintings) if shotlist and paintings else []
     digests = hash_all(folder, files, jobs)
@@ -152,19 +153,20 @@ def verify(folder, strict=False, jobs=None):
     mpath = os.path.join(folder, MANIFEST)
     if not os.path.exists(mpath):
         fk.die(f"no {MANIFEST} in {folder}: run archive.py build first")
-    want = {}
-    for line in open(mpath, encoding="utf-8"):
-        line = line.rstrip("\n")
-        if not line:
-            continue
-        h, rel = line.split("  ", 1)
-        want[rel] = h
+    text = open(mpath, encoding="utf-8").read()
     meta = {}
     if os.path.exists(os.path.join(folder, META)):
         meta = json.load(open(os.path.join(folder, META)))
-        text = open(mpath, encoding="utf-8").read()
         if meta.get("manifest_sha256") and hashlib.sha256(text.encode()).hexdigest() != meta["manifest_sha256"]:
             return dict(ok=False, tampered_manifest=True, missing=[], changed=[], extra=[], checked=0)
+    want = {}
+    for n, line in enumerate(text.split("\n"), 1):
+        if not line:
+            continue
+        h, sep, rel = line.partition("  ")
+        if not sep:
+            fk.die(f"{MANIFEST} line {n} is not a checksum line: {line}")
+        want[rel] = h
     pats = dict(DEFAULT_EXCLUDE)
     for lo in meta.get("left_out", []):
         pats.setdefault(lo["pattern"], lo["why"])
@@ -248,8 +250,8 @@ def main(argv=None):
             print(f"{'EXTRA' if a.strict else 'new'}      {x}")
         state = "OK" if r["ok"] else "FAIL"
         print(f"{state}: {r['checked']} files checked, {len(r['missing'])} missing, {len(r['changed'])} changed, "
-              f"{len(r['extra'])} not in the manifest" + ("" if r.get("complete", True) else "; the build recorded missing deliverables"))
-        return 0 if r["ok"] and r.get("complete", True) is not False else 1
+              f"{len(r['extra'])} not in the manifest" + ("; the build recorded missing deliverables" if r["complete"] is False else ""))
+        return 0 if r["ok"] and r["complete"] is not False else 1
     if a.cmd == "compare":
         r = compare(a.src, a.dst, a.exclude, a.jobs)
         for x in r["missing"]:

@@ -8,7 +8,7 @@ Written by `beatmap.py --json`. Times are seconds from the start of the audio fi
 | `file`, `title` | Audio file name and the title used on the picture |
 | `duration` | Length in seconds |
 | `sample_rate`, `analysis_fps` | Analysis rate (22050 Hz) and frames per second of the analysis (about 86) |
-| `tempo.bpm` | Tempo of the beat grid (median beat interval) |
+| `tempo.bpm` | Tempo of the beat grid (the median slope of beat time against beat number) |
 | `tempo.acf_bpm` | The autocorrelation estimate before tracking |
 | `tempo.confidence` | 0 to 1: how far the winner stands above the field |
 | `tempo.alternatives` | Half, double, 2/3, 3/2 and the best rival tempo |

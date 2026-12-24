@@ -249,8 +249,8 @@ def main(argv=None):
     p.add_argument("shotlist", nargs="?", help="shot list YAML (shots plus assets)")
     p.add_argument("--prices", nargs="?", const="__show__", help="price table YAML (default: the production's budget.prices, then $FORGE_PRICES, then config/prices.yaml); alone: print it")
     p.add_argument("--credits", type=float, help="credits available for this production")
-    p.add_argument("--production", help="read credits_available and spend so far from production.yaml")
-    p.add_argument("--reserve", type=float, help="reserve percent (default from the price table)")
+    p.add_argument("--production", help="read credits_available, reserve_pct and the spend so far from production.yaml")
+    p.add_argument("--reserve", type=float, help="reserve percent (default: the production's budget.reserve_pct, then the price table's)")
     p.add_argument("--retake", type=float, help="one retake fraction for every image and video (e.g. 0 or 0.3)")
     p.add_argument("--json", help="write the plan as JSON")
     a = p.parse_args(argv)
@@ -264,13 +264,14 @@ def main(argv=None):
         print(fk.table(rows, ["model", "per", "credits", "", "use"], "llrll"))
         return 0
     sl = fk.load_yaml(a.shotlist)
-    credits, spent = a.credits, 0.0
+    credits, reserve, spent = a.credits, a.reserve, 0.0
     if a.production:
-        pr = fk.load_yaml(a.production).get("budget", {})
+        pr = fk.load_yaml(a.production).get("budget") or {}
         credits = float(pr.get("credits_available", 0)) if credits is None else credits
+        reserve = pr.get("reserve_pct") if reserve is None else reserve
         spent = sum(float(x.get("credits", 0)) for x in (pr.get("spent") or []))
     try:
-        res = compute(sl, prices, credits, a.reserve, a.retake, spent)
+        res = compute(sl, prices, credits, reserve, a.retake, spent)
     except (KeyError, ValueError) as e:
         fk.die(str(e))
     print(report(sl, res, prices, prices_path))

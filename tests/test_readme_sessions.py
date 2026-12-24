@@ -39,5 +39,8 @@ def test_every_console_block_is_what_the_tools_print():
         return
     blocks = [(page, b) for page in session.PAGES for b in session.console_blocks(page)]
     assert len(blocks) >= 12, "the pages lost their sessions"
+    skip = os.environ.get("SKIP_SESSIONS_WITH")                # set by scripts/mutation.py, which says when it is safe
     for page, block in blocks:
+        if skip and skip in block:
+            continue
         _check(block, page, session.PAGES[page])

@@ -159,7 +159,7 @@ def validate(sl, ledger=None):
                 W.append(f"{where}: narration is {words} words in {d:g}s ({wps:.1f}/s; keep it under {wps_max:g}/s "
                          f"or let it run across the cut)")
     # runtime against the target
-    total = sum(float(s.get("dur", 0) or 0) for s in shots if isinstance(s, dict))
+    total = sum(s["dur"] for s in shots if isinstance(s, dict) and _num(s.get("dur")))
     tgt = sl.get("runtime_target")
     if _num(tgt) and tgt > 0 and abs(total - tgt) / tgt > 0.1:
         W.append(f"shots add up to {total:.1f}s but runtime_target is {tgt:g}s ({(total - tgt) / tgt * 100:+.0f}%)")
@@ -219,12 +219,14 @@ def stats(sl, bm=None, tol=0.06):
             screen[c] = screen.get(c, 0.0) + float(s.get("dur", 0) or 0)
     if screen:
         out.append("")
-        out.append("screen time: " + ", ".join(f"{c} {v:.1f}s ({v / total * 100:.0f}%)" for c, v in
+        whole = total or 1.0                       # no shot has a duration yet: every share is 0%
+        out.append("screen time: " + ", ".join(f"{c} {v:.1f}s ({v / whole * 100:.0f}%)" for c, v in
                                                sorted(screen.items(), key=lambda kv: -kv[1])))
     nar = [(s.get("id"), s.get("narration")) for s in shots if s.get("narration")]
     if nar:
         words = sum(len(re.findall(r"[\w']+", str(n))) for _, n in nar)
-        out.append(f"narration: {len(nar)} lines, {words} words, {words / total:.2f} words/s over the film")
+        out.append(f"narration: {len(nar)} lines, {words} words"
+                   + (f", {words / total:.2f} words/s over the film" if total else ""))
     res = dict(total=total, shots=len(shots))
     if bm:
         cuts = fk.cut_times(sl)[:-1]
@@ -312,7 +314,7 @@ def main(argv=None):
             print(fk.finding("ERROR", m))
         for m in W:
             print(fk.finding("warning", m))
-        n = len(fk.shots_of(sl))
+        n = len(fk.shots_of(sl)) if isinstance(sl, dict) else 0
         if not E and not W:
             print(f"ok: {n} shots, no problems")
         else:

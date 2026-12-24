@@ -24,10 +24,6 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import forgekit as fk  # noqa: E402
 
 
-def _ids(x):
-    return list(x.keys()) if isinstance(x, dict) else list(x or [])
-
-
 def _window(rule, order, sid):
     """Is shot `sid` inside a rule's window? from: first shot (inclusive), until: first shot NOT covered."""
     i = order.get(sid)

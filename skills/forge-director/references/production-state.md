@@ -11,7 +11,7 @@ The one state file. Everything the director needs to know about a production is 
 | `format.aspect` | text | "16:9" for film; a book uses its page ratios |
 | `format.runtime_target` | seconds | What the story is sized to |
 | `budget.credits_available` | number | The ceiling for this film |
-| `budget.reserve_pct` | number | Never planned into (default 5) |
+| `budget.reserve_pct` | number | Never planned into (default: the price table's `policy.reserve_pct`, 5 in the one that ships) |
 | `budget.prices` | path | Optional: this film's own price table, relative to production.yaml (another provider or plan). Without it the tools read `$FORGE_PRICES`, then `config/prices.yaml` |
 | `budget.approved_by` | text | Who approved the ceiling; the brief gate needs it |
 | `budget.spent` | list | `{stage, item, credits, note?, forced?}` appended by `production.py spend` |

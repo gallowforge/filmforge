@@ -39,8 +39,9 @@ class Prod:
         self.path = path
         self.dir = os.path.dirname(os.path.abspath(path))
         self.d = fk.load_yaml(path)
-        self.d.setdefault("stages", {})
-        self.d.setdefault("budget", {}).setdefault("spent", [])
+        for key in ("stages", "budget"):
+            self.d[key] = self.d.get(key) or {}            # a key left empty in the file is None, not a mapping
+        self.d["budget"].setdefault("spent", [])
 
     def f(self, key):
         v = (self.d.get("files") or {}).get(key)
@@ -62,6 +63,13 @@ class Prod:
 
     def spent(self):
         return sum(float(x.get("credits", 0)) for x in self.d["budget"].get("spent") or [])
+
+    def reserve_pct(self):
+        """budget.reserve_pct; without one, the reserve of the price table this production is priced with."""
+        own = self.d["budget"].get("reserve_pct")
+        if own is None:
+            own = (fk.load_yaml(fk.prices_path(production=self.path)).get("policy") or {}).get("reserve_pct", 5)
+        return float(own)
 
 
 def _shotlist(p):
@@ -99,8 +107,7 @@ def gate(p, st):
             import budget as B
             prices = fk.load_yaml(fk.prices_path(production=p.path))
             try:
-                res = B.compute(sl, prices, float(d["budget"].get("credits_available", 0) or 0),
-                                d["budget"].get("reserve_pct"))
+                res = B.compute(sl, prices, float(d["budget"].get("credits_available", 0) or 0), p.reserve_pct())
                 c(res["fits"], f"the plan fits the credits ({res['total']:.2f} planned of {res['spendable']:.2f} spendable)",
                   f"forge-story: python3 scripts/budget.py {rel('shotlist')} --production production.yaml, then cut to fit")
             except (KeyError, ValueError) as e:
@@ -234,7 +241,7 @@ def cmd_status(p):
     out.append(fk.table(rows, ["stage", "status", "skill", ""], "llll"))
     b = d["budget"]
     avail = float(b.get("credits_available", 0) or 0)
-    res_pct = float(b.get("reserve_pct", 5))
+    res_pct = p.reserve_pct()
     spent = p.spent()
     out.append("")
     line = f"credits: {avail:.2f} available, {spent:.2f} spent, {avail - spent:.2f} left (reserve {res_pct:g}% = {avail * res_pct / 100:.2f})"
@@ -322,7 +329,7 @@ def main(argv=None):
             fk.die(f"unknown stage '{st}'")
         b = p.d["budget"]
         avail = float(b.get("credits_available", 0) or 0)
-        spendable = avail * (1 - float(b.get("reserve_pct", 5)) / 100.0)
+        spendable = avail * (1 - p.reserve_pct() / 100.0)
         problems = [f"stage '{x}' has not passed its gate" for x in STAGES[:STAGES.index(st)] if p.status_of(x) != "passed"]
         if st == "paint":
             res = gate(p, "paint")

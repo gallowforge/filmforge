@@ -82,7 +82,8 @@ def list_images(folder, pattern=None):
 
 def find_painting(folder, shot_id, explicit=None):
     """The file that holds a shot's painting. An explicit `painting:` wins; otherwise the newest version whose
-    name starts with the shot id (s04_x.png < s04_x_v2.png, natural order)."""
+    name starts with the shot id (s04_x.png < s04_x_v2.png, natural order, compared without the extension so that
+    s04-v2.png is newer than s04.png)."""
     if explicit:
         p = explicit if os.path.isabs(explicit) else os.path.join(folder, explicit)
         return p if os.path.exists(p) else None
@@ -91,7 +92,7 @@ def find_painting(folder, shot_id, explicit=None):
         stem = os.path.splitext(os.path.basename(p))[0]
         if stem == shot_id or re.match(re.escape(shot_id) + r"[_\-. ]", stem):
             hits.append(p)
-    return hits[-1] if hits else None
+    return max(hits, key=lambda p: natural_key(os.path.splitext(os.path.basename(p))[0])) if hits else None
 
 
 # ---- shot lists --------------------------------------------------------------------------------------------------------
@@ -119,7 +120,7 @@ def plural(n, word, many=None):
 
 
 def fmt_time(s, decimals=1):
-    s = max(0.0, float(s))
+    s = round(max(0.0, float(s)), decimals)      # before the minutes are split off, or 59.96 reads 0:60.0
     m = int(s // 60)
     rest = s - m * 60
     if decimals:

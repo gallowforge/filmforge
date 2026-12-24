@@ -1,4 +1,6 @@
 """Shared helpers for the tests: synthetic audio with known beats, temporary folders, tool imports."""
+import contextlib
+import io
 import os
 import shutil
 import sys
@@ -24,6 +26,44 @@ def tmpdir():
         yield d
     finally:
         shutil.rmtree(d, ignore_errors=True)
+
+
+def said(call, *args, **kw):
+    """Run a tool's function and return (what it returned, or its exit code when it stopped the program; stdout;
+    stderr)."""
+    out, err = io.StringIO(), io.StringIO()
+    with contextlib.redirect_stdout(out), contextlib.redirect_stderr(err):
+        try:
+            code = call(*args, **kw)
+        except SystemExit as e:
+            code = e.code
+    return code, out.getvalue(), err.getvalue()
+
+
+@contextmanager
+def environment(**values):
+    """Set environment variables for a moment; None removes one."""
+    before = {k: os.environ.get(k) for k in values}
+    try:
+        for k, v in values.items():
+            os.environ.pop(k, None)
+            if v is not None:
+                os.environ[k] = v
+        yield
+    finally:
+        for k, v in before.items():
+            os.environ.pop(k, None)
+            if v is not None:
+                os.environ[k] = v
+
+
+def write(folder, name, text=""):
+    """Write a small text file, folders included, and return its path."""
+    path = os.path.join(folder, name)
+    os.makedirs(os.path.dirname(path), exist_ok=True)
+    with open(path, "w", encoding="utf-8") as f:
+        f.write(text)
+    return path
 
 
 def write_wav(path, x, sr=22050):
