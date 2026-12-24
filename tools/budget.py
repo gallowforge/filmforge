@@ -80,7 +80,7 @@ def line_items(sl, prices, retake=None):
                                   retake=rate("painting"), stage="paint", priority=int(s.get("priority", 1)), seconds=None,
                                   source="shot"))
             model = s.get("model") or dflt.get("video")
-            secs = float(s.get("video_seconds", s.get("dur", 5)))
+            secs = float(s["video_seconds"]) if "video_seconds" in s else 5.0 if s.get("dur") is None else fk.dur_of(s)
             u = unit_cost(prices, model, secs)
             qty = int(s.get("takes", 1))
             items.append(dict(id=s.get("id"), kind="video", model=model, qty=qty, unit=u, base=u * qty, retake=rate("video"),
@@ -198,7 +198,7 @@ def report(sl, res, prices, prices_path):
     out = []
     title = sl.get("title", "untitled")
     shots = fk.shots_of(sl)
-    dur = sum(float(s.get("dur", 0) or 0) for s in shots)
+    dur = sum(fk.dur_of(s) for s in shots)
     out.append(f"{title}: {len(shots)} shots, {fk.fmt_time(dur)}  (prices: {os.path.basename(prices_path)})")
     out.append("")
     rows = []

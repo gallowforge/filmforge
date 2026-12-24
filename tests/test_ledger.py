@@ -387,3 +387,13 @@ rule red:   (applies to no shots)
         code, out, _ = said(LG.main, ["prompts", L, "--prompts", d, "--style", style, "--shotlist", S])
         assert code == 1 and "ERROR   s1: does not end with the avoid tail" in out
         assert out.endswith("prompts (1 checked): 6 error(s), 0 warning(s)\n"), out
+
+
+def test_unknown_names_are_reported_in_the_order_of_the_ledger():
+    """A set would list them in another order on every run."""
+    names = ["n%02d" % n for n in (7, 3, 12, 1, 9, 5, 11, 2, 10, 4, 8, 6)]
+    led = {"shots": {"s01": {"characters": names + names[:2], "props": names, "states": names}}}
+    E, _ = LG.check(led, {"shots": [{"id": "s01", "characters": names}]})
+    assert E == ([f"s01: character '{n}' is not in the ledger" for n in names]
+                 + [f"s01: prop '{n}' is not in the ledger" for n in names]
+                 + [f"s01: state '{n}' is not in the ledger" for n in names])

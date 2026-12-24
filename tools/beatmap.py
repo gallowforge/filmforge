@@ -124,6 +124,9 @@ def features(a):
     db = np.maximum(db, db.max() - 80.0)
     d = np.diff(db, axis=0, prepend=db[:1])
     up = np.maximum(d, 0.0)
+    # the last windows run past the end into the mirrored copy, and a sound that stops in mid-cycle has a kink there
+    # that would read as the strongest attack of the piece: what is not in the file cannot rise
+    up[(np.arange(n) * HOP + pad) > len(a)] = 0.0
     flux = up.mean(1)
     bass = up[:, centres < 200.0].mean(1) if np.any(centres < 200.0) else flux
     return dict(mel_db=db, rms_db=20.0 * np.log10(rms + 1e-9), flux=flux.astype(np.float64),
@@ -938,7 +941,7 @@ def main(argv=None):
         shots = fk.shots_of(sl)
         if not shots:
             fk.die(f"{a.shotlist} has no shots")
-        targets = [float(s.get("dur", 0) or 0) for s in shots]
+        targets = [fk.dur_of(s) for s in shots]
         ids = [str(s.get("id")) for s in shots]
         prefs = [s.get("cut_on") for s in shots]
         pins = [s.get("pin") for s in shots]
@@ -949,7 +952,11 @@ def main(argv=None):
     results = []
     for path in a.audio:
         an = analyse(path, meter=a.meter, bpm_hint=a.bpm_hint, title=a.title if len(a.audio) == 1 else None, bpm_force=a.bpm)
-        if targets:
+        empty = [i for i, t in zip(ids or [], targets or []) if t <= 0]
+        if empty and len(targets) > 1:             # one shot alone fills the span, whatever its length
+            print(f"warning: no cut plan: {'shot' if len(empty) == 1 else 'shots'} {', '.join(empty)}: {fk.DUR_RULE}", file=sys.stderr)
+            an["cut_plan"] = None
+        elif targets:
             plan = plan_cuts(an, targets, ids, prefs, start=a.start, end=a.end, min_shot=a.min_shot, max_shot=a.max_shot,
                              snap=a.snap, scale=not a.no_scale, pins=pins)
             if plan is None:

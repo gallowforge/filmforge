@@ -332,3 +332,22 @@ def test_stats_and_retime_from_the_command_line():
         assert os.path.exists(named) and open(path).read() == before
         assert said(SL.main, ["retime", path, "--beatmap", bm, "--in-place"])[1].endswith(f"wrote {path}\n")
         assert fk.load_yaml(path)["shots"][1]["dur"] == 6.5
+
+
+def test_stats_and_retime_name_a_duration_that_is_not_a_number():
+    want = "shot s02: dur must be a positive number of seconds"
+    with tmpdir() as d:
+        path = write(d, "sl.yaml", "title: t\nshots:\n  - {id: s01, scene: A, dur: 4, beat: a}\n"
+                                   "  - {id: s02, scene: A, dur: 4s, beat: b}\n")
+        assert want in SL.validate(fk.load_yaml(path))[0]
+        assert said(SL.main, ["stats", path]) == (1, "", f"error: {want}\n")
+        plan = {"start": 0, "shots": [{"id": "s01", "end": 4, "cut": "beat"}, {"id": "s02", "end": 8, "cut": "end"}]}
+        bm = write(d, "bm.json", json.dumps({"cut_plan": plan}))
+        assert said(SL.main, ["retime", path, "--beatmap", bm]) == (1, "", f"error: {want}\n")
+
+
+def test_shots_missing_from_the_ledger_are_listed_in_film_order():
+    names = ["s%02d" % n for n in (7, 3, 12, 1, 9, 5, 11, 2, 10, 4, 8, 6)]
+    sl = {"title": "t", "shots": [{"id": n, "scene": "A", "dur": 4, "beat": "a"} for n in names]}
+    W = SL.validate(sl, {"shots": {"other": {}}})[1]
+    assert [w for w in W if "ledger" in w] == [f"shot {n} has no entry in the continuity ledger" for n in names]

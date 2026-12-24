@@ -61,20 +61,20 @@ proves it. It plants a change that deletes the home folder, `/tmp`, the checkout
 | | Mutants | Failed a test | Ran out of time | Survived | Score |
 | --- | --- | --- | --- | --- | --- |
 | First run, 56 tests | 4,087 | 1,965 | 8 | 2,114 | 48.3% |
-| Now, 198 tests | 4,092 | 3,805 | 6 | 281 | **93.1%** |
+| Now, 206 tests | 4,098 | 3,809 | 8 | 281 | **93.1%** |
 
-The score is the share of mutants that were caught, by a failed test or by the time limit. The six that ran out of time are all loops that no longer end. Two more endless loops also fill the memory, so on another machine they may hit the time limit first; on GitHub the row reads 3,803 and 8, with the same 281 survivors. By module:
+The score is the share of mutants that were caught, by a failed test or by the time limit. The eight that ran out of time are all loops that no longer end. Two of them also fill the memory, so on another machine they may stop at that limit first and count as a failed test. By module:
 
 | Module | Mutants | Survived | First score | Score now |
 | --- | --- | --- | --- | --- |
-| `beatmap.py` | 1,932 | 189 | 52.4% | 90.2% |
-| `budget.py` | 357 | 19 | 46.3% | 94.7% |
-| `shotlist.py` | 421 | 7 | 48.4% | 98.3% |
-| `ledger.py` | 364 | 24 | 42.9% | 93.4% |
+| `beatmap.py` | 1,948 | 189 | 52.4% | 90.3% |
+| `budget.py` | 355 | 19 | 46.3% | 94.6% |
+| `shotlist.py` | 390 | 7 | 48.4% | 98.2% |
+| `ledger.py` | 362 | 24 | 42.9% | 93.4% |
 | `production.py` | 300 | 6 | 50.5% | 98.0% |
 | `contact_sheet.py` | 122 | 3 | 38.5% | 97.5% |
-| `archive.py` | 201 | 11 | 47.7% | 94.5% |
-| `forgekit.py` | 395 | 22 | 36.4% | 94.4% |
+| `archive.py` | 223 | 11 | 47.7% | 95.1% |
+| `forgekit.py` | 398 | 22 | 36.4% | 94.5% |
 
 The first score was low because the tests ran the tools the way a film does and compared the outcome: a wrong threshold or a wrong sum inside went unseen as long as the example came out right. The new tests work each price, finding, gate and cut plan out by hand, and take the beat tracker apart function by function. Writing them turned up ten faults in the tools. They are fixed, each with its test, and listed in the [changelog](../CHANGELOG.md).
 

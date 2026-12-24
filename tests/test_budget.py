@@ -405,3 +405,16 @@ def test_credits_reserve_and_spend_come_from_the_production():
         assert open(plan).read().startswith('{\n "items": [\n  {\n')
         fk.dump_yaml({"shots": [{"id": "s1", "model": "nope"}]}, sl)
         assert said(B.main, [sl, "--prices", table]) == (1, "", "error: \"model 'nope' is not in the price table\"\n")
+
+
+def test_a_duration_that_is_not_a_number_is_named_in_the_words_of_validate():
+    want = "error: shot s02: dur must be a positive number of seconds\n"
+    with tmpdir() as d:
+        for kind in ("painting", "video"):
+            path = write(d, "sl.yaml", "title: t\nshots:\n  - {id: s01, dur: 4}\n  - {id: s02, dur: 4s, kind: %s}\n" % kind)
+            assert said(B.main, [path]) == (1, "", want), kind
+    # a video with no duration yet is priced at the usual five seconds, an empty `dur:` as well
+    five = B.line_items({"shots": [{"id": "v", "kind": "video", "dur": 5}]}, PRICES)
+    for shot in ({"id": "v", "kind": "video"}, {"id": "v", "kind": "video", "dur": None},
+                 {"id": "v", "kind": "video", "dur": 9, "video_seconds": 5}, {"id": "v", "kind": "video", "dur": "9s", "video_seconds": 5}):
+        assert B.line_items({"shots": [shot]}, PRICES) == five, shot

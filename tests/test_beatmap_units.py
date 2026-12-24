@@ -681,6 +681,18 @@ def test_plans_from_the_command_line():
         shots = plan("--shotlist", sl, "--no-scale", "--end", "22")[0]["cut_plan"]["shots"]
         assert [s["target"] for s in shots] == [4, 6, 4, 4]
         assert plan("--shots", "4", "--min-shot", "7")[0]["cut_plan"] is None and plan("--shots", "2", "--max-shot", "7")[0]["cut_plan"] is None
+        # shots without a length are named: no plan can place them
+        rule = "dur must be a positive number of seconds"
+        data, _, err = plan("--shotlist", write(d, "short.yaml", "shots: [{id: a, dur: 1}, {id: b, dur: 1}, {id: c, dur: 1}]\n"), "--end", "22")
+        assert len(data["cut_plan"]["shots"]) == 3 and err == ""                    # one second is a length
+        for shots, who in (("{id: s01, dur: 5}, {id: s02, dur: 0}, {id: s03, dur: 5}", "shot s02"),
+                           ("{id: s01, dur: 0}, {id: s02, dur: 5}", "shot s01"),
+                           ("{id: s01, dur: 5}, {id: s02, dur: 5}, {id: s03, dur: 5}, {id: s04}", "shot s04"),
+                           ("{id: s01, dur: -1}, {id: s02, dur: 9}, {id: s03, dur: null}", "shots s01, s03")):
+            data, _, err = plan("--shotlist", write(d, "zero.yaml", f"shots: [{shots}]\n"), "--end", "22")
+            assert data["cut_plan"] is None and err == f"warning: no cut plan: {who}: {rule}\n", err
+        assert said(B.main, [wav, "--shotlist", write(d, "bad.yaml", "shots: [{id: s01, dur: 5}, {id: s02, dur: 4s}]\n")]) == (
+            1, "", f"error: shot s02: {rule}\n")
         assert said(B.main, [wav, "--shotlist", write(d, "none.yaml", "title: x\n")]) == (1, "", f"error: {d}/none.yaml has no shots\n")
 
 
@@ -967,6 +979,42 @@ def test_whole_analyses_against_the_record():
         record = json.load(f)
     found = _differences(_analyses(), record)
     assert not found, "\n".join(found[:20])
+
+
+def _held_note(path, cut):
+    """Seventeen notes, one every half second. The last is held to the end of the file: cut off there, or faded out."""
+    x = np.zeros(int(9.3 * B.SR))
+    for k in range(17):
+        s = int((0.5 + 0.5 * k) * B.SR)
+        n = len(x) - s if k == 16 else B.SR // 2
+        t = np.arange(n) / B.SR
+        x[s:s + n] += 0.4 * np.sin(2 * np.pi * (220 if k % 4 else 330) * t) * np.minimum(1, t / 0.004) * (np.exp(-4 * t) if k < 16 else 1)
+    if not cut:
+        x[-B.SR // 5:] *= np.linspace(1, 0, B.SR // 5)
+    write_wav(path, x)
+
+
+def test_a_file_that_ends_in_mid_tone_has_no_attack_at_its_end():
+    with tmpdir() as d:
+        path = os.path.join(d, "a.wav")
+        found = []
+        for cut in (False, True):
+            _held_note(path, cut)
+            found.append(B.analyse(path))
+        faded, cut = found
+        assert len(faded["beats"]) == 17 and abs(faded["onsets"][-1][0] - 8.5) < 0.01
+        for key in ("beats", "downbeats", "onsets", "hits", "silences"):
+            assert cut[key] == faded[key], key
+
+
+def test_only_the_windows_that_run_past_the_end_are_left_out():
+    """Noise that grows louder all the time rises somewhere in every frame, up to the last one that is all in the file."""
+    n = 86 * B.HOP                                  # a whole number of steps: one window ends exactly with the file
+    x = np.random.default_rng(0).standard_normal(n) * np.linspace(0.01, 0.3, n)
+    f = B.features(x)
+    inside = [i * B.HOP + B.NFFT // 2 <= len(x) for i in range(f["n"])]
+    assert 0 < inside.count(False) < 6
+    assert (f["flux"][1:] > 0).tolist() == inside[1:] and not f["bass"][[not i for i in inside]].any()
 
 
 if __name__ == "__main__" and "--record" in sys.argv:

@@ -105,12 +105,23 @@ def shot_order(shotlist):
     return {s["id"]: i for i, s in enumerate(shots_of(shotlist)) if isinstance(s, dict) and "id" in s}
 
 
+DUR_RULE = "dur must be a positive number of seconds"
+
+
+def dur_of(shot):
+    """A shot's seconds, 0 while it has none. What is not a number stops the tool with the words of `validate`."""
+    try:
+        return float(shot.get("dur", 0) or 0)
+    except (TypeError, ValueError):
+        die(f"shot {shot.get('id') or 'without an id'}: {DUR_RULE}")
+
+
 def cut_times(shotlist):
     """Cumulative end time of every shot (the cut points), honouring an optional `gap` field."""
     t, out = 0.0, []
     for s in shots_of(shotlist):
         t += float(s.get("gap", 0) or 0)
-        t += float(s.get("dur", 0) or 0)
+        t += dur_of(s)
         out.append(t)
     return out
 

@@ -252,3 +252,15 @@ def test_palette_distance_is_weighted_by_share():
     assert abs(fk.palette_distance([("#ffffff", 0.2, None)], ["#000000"]) - 100) < 1e-3   # shares need not add up to 1
     assert abs(fk.palette_distance([("#ffffff", 1.0, np.zeros(3))], ["#000000"])) < 1e-9  # a measured Lab value wins
     assert fk.palette_distance([], ["#000000"]) is None and fk.palette_distance([black], []) is None
+
+
+# ---- durations ---------------------------------------------------------------------------------------------------------
+
+def test_a_duration_is_a_number_or_missing_and_anything_else_stops_the_tool():
+    assert [fk.dur_of(s) for s in ({"id": "a"}, {"id": "a", "dur": None}, {"id": "a", "dur": 0}, {"id": "a", "dur": 4},
+                                   {"id": "a", "dur": 2.5}, {"id": "a", "dur": "3.5"})] == [0, 0, 0, 4, 2.5, 3.5]
+    for bad in ("4s", "soon", [4], {"s": 4}):
+        want = "error: shot s02: dur must be a positive number of seconds\n"
+        assert said(fk.dur_of, {"id": "s02", "dur": bad}) == (1, "", want), bad
+        assert said(fk.cut_times, {"shots": [{"id": "s01", "dur": 4}, {"id": "s02", "dur": bad}]}) == (1, "", want), bad
+    assert said(fk.dur_of, {"dur": "4s"})[2] == "error: shot without an id: dur must be a positive number of seconds\n"

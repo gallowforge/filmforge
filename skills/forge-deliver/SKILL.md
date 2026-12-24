@@ -68,7 +68,8 @@ python3 scripts/archive.py verify <film>
 tool) and writes `manifest.json`: file count, bytes, files by type, what was **left out on purpose and why** (caches,
 virtual environments, any `4k/` upscale folder), the required deliverables and any missing, the shots without
 paintings, and the digest of the manifest itself. It reports COMPLETE only when every required pattern matches and
-every painted shot has its painting. `verify` re-hashes everything later and fails on any missing or changed file
+every painted shot has its painting. A symbolic link is named and not archived: replace it with the file
+itself if the pack has to hold it. `verify` re-hashes everything later and fails on any missing or changed file
 (and on an edited manifest).
 
 The same tool proves a smaller pack too. The Lantern Moth's `archive-required.txt` lists what its pre-production

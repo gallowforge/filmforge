@@ -51,6 +51,11 @@ def _span(item, order, sid):
     return lo <= i <= hi
 
 
+def _unknown(names, known):
+    """The names that are not known, each once and in the order they were written."""
+    return [n for n in dict.fromkeys(names or []) if n not in known]
+
+
 def check(led, sl):
     E, W = [], []
     order = fk.shot_order(sl)
@@ -78,12 +83,12 @@ def check(led, sl):
         e = lsh.get(sid) or {}
         here = set(e.get("characters") or [])
         planned = set(shots[sid].get("characters") or [])
-        for c in here - set(chars):
+        for c in _unknown(e.get("characters"), chars):
             E.append(f"{sid}: character '{c}' is not in the ledger")
         if here != planned and sid in lsh:
             W.append(f"{sid}: ledger has {sorted(here)} but the shot list has {sorted(planned)}")
         listed = set(e.get("props") or [])
-        for pid in listed - set(props):
+        for pid in _unknown(e.get("props"), props):
             E.append(f"{sid}: prop '{pid}' is not in the ledger")
         for pid, p in props.items():
             inside = _span(p, order, sid)
@@ -94,7 +99,7 @@ def check(led, sl):
             if pid in listed and not inside:
                 E.append(f"{sid}: DRIFT, {pid} appears outside its span ({p.get('from', 'start')}..{p.get('until', 'end')})")
         sts = set(e.get("states") or [])
-        for x in sts - set(states):
+        for x in _unknown(e.get("states"), states):
             E.append(f"{sid}: state '{x}' is not in the ledger")
         for st in states.values():
             inside = _span(st, order, sid)

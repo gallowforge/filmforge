@@ -134,7 +134,7 @@ clicks, fast, no hint         140-180  50.00%  0.67  0.99  0.50   1.3   2.0  3/3
 clicks, fast, --bpm-hint 160  140-180   0.00%  1.00  1.00  1.00   1.3   2.0  3/3
 ```
 
-Inside an octave of the tempo hint the tempo is exact to a few hundredths of a percent and every beat is found. A loud noise floor costs timing (17 ms at the median, still inside one frame of a 24 fps film). A pulse faster than about 127 BPM is read at half tempo until `--bpm-hint` or `--bpm` says otherwise: every beat it reports is a real one, and it reports every second one. These are synthetic signals. They show the arithmetic is right; the tracker has not been scored on a benchmark of recorded music.
+Inside an octave of the tempo hint the tempo is exact to a few hundredths of a percent and every beat is found. A loud noise floor costs timing (17 ms at the median, still inside one frame of a 24 fps film). A pulse faster than about 127 BPM is read at half tempo until `--bpm-hint` or `--bpm` says otherwise: every beat it reports is a real one, and it reports every second one. A bare steady tone has no attacks, so hits reported in one are only its own ripple and mean nothing. These are synthetic signals. They show the arithmetic is right; the tracker has not been scored on a benchmark of recorded music.
 
 ## One file says where the film stands
 
@@ -173,7 +173,7 @@ NEXT: [paint] every prompt passes the lint (1 error in 6 prompts): NO.
 
 ## The finished folder proves itself
 
-`archive.py build` hashes every file into a manifest in plain `sha256sum -c` format and reports COMPLETE only when everything on the required list is there. `verify` hashes it all again, today or any day later, and `compare` proves a backup byte for byte.
+`archive.py build` hashes every file into a manifest in plain `sha256sum -c` format and reports COMPLETE only when everything on the required list is there. `verify` hashes it all again, today or any day later, and `compare` proves a backup byte for byte. A symbolic link is not archived: all three commands name the links they pass by, so copy the file itself into the folder if the pack has to hold it.
 
 ```console
 $ cd examples/the-lantern-moth
@@ -310,10 +310,10 @@ One command runs everything CI runs except the external link check: `make verify
 
 | Suite | Count | Command |
 | --- | --- | --- |
-| Tool tests: state file and gates, pricing, shot list, beat tracker, ledger and prompt lint, contact sheet, archive; and what the installer leaves alone | 196 tests | `python3 -m pytest -q tests` |
+| Tool tests: state file and gates, pricing, shot list, beat tracker, ledger and prompt lint, contact sheet, archive; and what the installer leaves alone | 204 tests | `python3 -m pytest -q tests` |
 | Of those, the beat tracker against signals of known tempo and beat times | 17 tests | `python3 -m pytest -q tests/test_beatmap.py` |
 | Every terminal session shown in the documentation, run again and compared | 2 tests over 13 sessions | `python3 -m pytest -q tests/test_readme_sessions.py` |
-| All 198 tests again without pytest | 198 tests | `python3 tests/run_tests.py` |
+| All 206 tests again without pytest | 206 tests | `python3 tests/run_tests.py` |
 | Docs: every relative link, anchor and image, the README images and their generator, size budgets, no machine paths or private addresses | 47 Markdown files | `python3 scripts/check_docs.py` |
 | Installer: nine skills into a throwaway home folder, the tools run from there, and out again | 2 installers | `make install-check` |
 | Lint: every Python file compiles, shellcheck, markdownlint | | `make lint` |

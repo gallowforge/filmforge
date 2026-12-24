@@ -77,6 +77,27 @@ def walk(folder, patterns):
     return sorted(files, key=fk.natural_key), skipped
 
 
+def links(folder, patterns):
+    """[(link, what it points at)]: the symbolic links to files and folders that walk() passes by."""
+    found = []
+    for dp, dns, fns in os.walk(folder):
+        for name in dns + fns:
+            full = os.path.join(dp, name)
+            rel = os.path.relpath(full, folder).replace(os.sep, "/")
+            if os.path.islink(full) and not _excluded(rel, patterns) and not _excluded(rel + "/", patterns):
+                found.append((rel, os.readlink(full)))
+    return sorted(found, key=lambda x: fk.natural_key(x[0]))
+
+
+def print_links(folder, patterns, what):
+    found = links(folder, patterns)
+    if found:
+        it = "it points" if len(found) == 1 else "they point"
+        print(f"  not {what}: {fk.plural(len(found), 'link')} (copy what {it} at into the folder to keep it)")
+    for rel, target in found:
+        print(f"    {rel} -> {target}")
+
+
 def sha256(path, chunk=1 << 20):
     h = hashlib.sha256()
     with open(path, "rb") as f:
@@ -117,11 +138,30 @@ def shotlist_missing(folder, shotlist, paintings):
     return missing
 
 
-def build(folder, require=None, shotlist=None, paintings=None, exclude=(), jobs=None):
+def patterns(exclude):
+    """What is always left out, and the --exclude options: {pattern: reason}."""
     pats = dict(DEFAULT_EXCLUDE)
     for e in exclude or ():
         pat, _, why = e.partition("=")
         pats[pat] = why or "left out by the archivist"
+    return pats
+
+
+def read_meta(folder):
+    path = os.path.join(folder, META)
+    if not os.path.exists(path):
+        return {}
+    with open(path, encoding="utf-8") as f:
+        return json.load(f)
+
+
+def recorded_patterns(meta):
+    """What is always left out, and what the build left out."""
+    return {**{lo["pattern"]: lo["why"] for lo in meta.get("left_out", [])}, **DEFAULT_EXCLUDE}
+
+
+def build(folder, require=None, shotlist=None, paintings=None, exclude=(), jobs=None):
+    pats = patterns(exclude)
     files, skipped = walk(folder, pats)
     req = []
     if require:
@@ -154,11 +194,9 @@ def verify(folder, strict=False, jobs=None):
     if not os.path.exists(mpath):
         fk.die(f"no {MANIFEST} in {folder}: run archive.py build first")
     text = open(mpath, encoding="utf-8").read()
-    meta = {}
-    if os.path.exists(os.path.join(folder, META)):
-        meta = json.load(open(os.path.join(folder, META)))
-        if meta.get("manifest_sha256") and hashlib.sha256(text.encode()).hexdigest() != meta["manifest_sha256"]:
-            return dict(ok=False, tampered_manifest=True, missing=[], changed=[], extra=[], checked=0)
+    meta = read_meta(folder)
+    if meta.get("manifest_sha256") and hashlib.sha256(text.encode()).hexdigest() != meta["manifest_sha256"]:
+        return dict(ok=False, tampered_manifest=True, missing=[], changed=[], extra=[], checked=0)
     want = {}
     for n, line in enumerate(text.split("\n"), 1):
         if not line:
@@ -167,10 +205,7 @@ def verify(folder, strict=False, jobs=None):
         if not sep:
             fk.die(f"{MANIFEST} line {n} is not a checksum line: {line}")
         want[rel] = h
-    pats = dict(DEFAULT_EXCLUDE)
-    for lo in meta.get("left_out", []):
-        pats.setdefault(lo["pattern"], lo["why"])
-    have, _ = walk(folder, pats)
+    have, _ = walk(folder, recorded_patterns(meta))
     present = [r for r in want if os.path.exists(os.path.join(folder, r))]
     missing = [r for r in want if r not in set(present)]
     got = hash_all(folder, present, jobs)
@@ -182,10 +217,7 @@ def verify(folder, strict=False, jobs=None):
 
 
 def compare(src, dst, exclude=(), jobs=None):
-    pats = dict(DEFAULT_EXCLUDE)
-    for e in exclude or ():
-        pats[e] = "excluded"
-    files, _ = walk(src, pats)
+    files, _ = walk(src, {**DEFAULT_EXCLUDE, **dict.fromkeys(exclude or ())})
     missing = [r for r in files if not os.path.exists(os.path.join(dst, r))]
     both = [r for r in files if r not in set(missing)]
     a = hash_all(src, both, jobs)
@@ -229,6 +261,7 @@ def main(argv=None):
         print(f"{m['files']} files, {_human(m['bytes'])} hashed into {os.path.join(a.folder, MANIFEST)}")
         for lo in m["left_out"]:
             print(f"  left out on purpose: {lo['pattern']} ({fk.plural(lo['files'], 'file')}, {_human(lo['bytes'])}): {lo['why']}")
+        print_links(a.folder, patterns(a.exclude), "archived")
         if m["required"]:
             print(f"  required deliverables: {len(m['required']) - len(m['required_missing'])}/{len(m['required'])} present")
         for r in m["required_missing"]:
@@ -242,6 +275,7 @@ def main(argv=None):
         if r["tampered_manifest"]:
             print("FAIL: MANIFEST.sha256 does not match the digest recorded in manifest.json (the manifest was edited)")
             return 1
+        print_links(a.folder, recorded_patterns(read_meta(a.folder)), "checked")
         for x in r["missing"]:
             print(f"MISSING  {x}")
         for x in r["changed"]:
@@ -254,6 +288,7 @@ def main(argv=None):
         return 0 if r["ok"] and r["complete"] is not False else 1
     if a.cmd == "compare":
         r = compare(a.src, a.dst, a.exclude, a.jobs)
+        print_links(a.src, {**DEFAULT_EXCLUDE, **dict.fromkeys(a.exclude)}, "checked")
         for x in r["missing"]:
             print(f"MISSING in copy  {x}")
         for x in r["differ"]:

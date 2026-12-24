@@ -270,3 +270,30 @@ def test_compare_from_the_command_line():
         write(c, "c.png", "13")
         assert said(AR.main, ["compare", f, c, "--exclude", "tmp/", "--jobs", "2"])[:2] == (
             1, "MISSING in copy  a.md\nDIFFERENT        c.png\nFAIL: 5 files, 1 missing, 1 different\n")
+
+
+def test_links_are_named_and_still_not_archived():
+    with tmpdir() as d:
+        f = _folder(d)
+        plain = AR.build(f)
+        write(d, "outside.png", "elsewhere")
+        os.makedirs(os.path.join(d, "music"))
+        os.makedirs(os.path.join(f, ".venv", "bin"))
+        os.symlink(os.path.join("..", "..", "..", "outside.png"), os.path.join(f, "art", "film", "s03_c.png"))
+        os.symlink(os.path.join("..", "music"), os.path.join(f, "score"))
+        os.symlink("nowhere", os.path.join(f, "dead"))
+        os.symlink("python3", os.path.join(f, ".venv", "bin", "python"))          # left out on purpose, as everything there
+        os.symlink("nowhere", os.path.join(f, "venv"))
+        os.symlink("nowhere", os.path.join(f, "notes.pyc"))
+        listed = ("    art/film/s03_c.png -> ../../../outside.png\n    dead -> nowhere\n    score -> ../music\n")
+        head = "  not archived: 3 links (copy what they point at into the folder to keep it)\n"
+        code, out, _ = said(AR.main, ["build", f])
+        assert code == 0 and head + listed in out and out.count("->") == 3, out
+        again = AR.build(f)
+        assert again == plain                                                     # the archive itself is what it was
+        assert said(AR.main, ["verify", f])[1].startswith(head.replace("archived", "checked") + listed)
+        os.makedirs(os.path.join(d, "copy"))
+        out = said(AR.main, ["compare", f, os.path.join(d, "copy"), "--exclude", "dead", "--exclude", "art/"])[1]
+        assert out.startswith("  not checked: 1 link (copy what it points at into the folder to keep it)\n    score -> ../music\n"), out
+        assert AR.links(os.path.join(d, "music"), AR.DEFAULT_EXCLUDE) == []
+        assert "links" not in said(AR.main, ["build", os.path.join(d, "music")])[1]

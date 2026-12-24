@@ -79,7 +79,7 @@ def validate(sl, ledger=None):
     if not isinstance(shots, list) or not shots:
         E.append("shots must be a non-empty list")
         return E, W
-    seen = set()
+    seen = {}
     wps_max = float(sl.get("narration_wps", 2.4))
     for i, s in enumerate(shots):
         where = f"shot #{i + 1}"
@@ -93,14 +93,14 @@ def validate(sl, ledger=None):
             where = f"shot {sid}"
             if sid in seen:
                 E.append(f"{where}: id used twice")
-            seen.add(sid)
+            seen[sid] = where
         if scene_ids and s.get("scene") not in scene_ids:
             E.append(f"{where}: scene '{s.get('scene')}' is not declared")
         elif not scene_ids and "scene" not in s:
             W.append(f"{where}: no scene")
         d = s.get("dur")
         if not _num(d) or d <= 0:
-            E.append(f"{where}: dur must be a positive number of seconds")
+            E.append(f"{where}: {fk.DUR_RULE}")
             d = 0
         k = s.get("kind", "painting")
         if k not in KINDS:
@@ -165,7 +165,7 @@ def validate(sl, ledger=None):
         W.append(f"shots add up to {total:.1f}s but runtime_target is {tgt:g}s ({(total - tgt) / tgt * 100:+.0f}%)")
     if ledger:
         lshots = set((ledger.get("shots") or {}).keys())
-        for sid in seen - lshots:
+        for sid in [x for x in seen if x not in lshots]:
             W.append(f"shot {sid} has no entry in the continuity ledger")
     return E, W
 
@@ -185,10 +185,10 @@ def nearest(t, arr):
 
 def stats(sl, bm=None, tol=0.06):
     shots = fk.shots_of(sl)
-    total = sum(float(s.get("dur", 0) or 0) for s in shots)
+    total = sum(fk.dur_of(s) for s in shots)
     out = [f"{sl.get('title', 'untitled')}: {len(shots)} shots, {fk.fmt_time(total)} ({total:.2f}s)"]
     if shots:
-        durs = [float(s.get("dur", 0) or 0) for s in shots]
+        durs = [fk.dur_of(s) for s in shots]
         out.append(f"  average shot {total / len(shots):.2f}s, shortest {min(durs):.2f}s, longest {max(durs):.2f}s")
     kinds = {}
     for s in shots:
@@ -207,8 +207,8 @@ def stats(sl, bm=None, tol=0.06):
             per[sc] = [0, 0.0, t]
             order.append(sc)
         per[sc][0] += 1
-        per[sc][1] += float(s.get("dur", 0) or 0)
-        t += float(s.get("dur", 0) or 0)
+        per[sc][1] += fk.dur_of(s)
+        t += fk.dur_of(s)
     for sc in order:
         n, d, st = per[sc]
         rows.append([sc, names.get(sc, ""), fk.fmt_time(st), n, f"{d:.2f}", f"{d / n:.2f}"])
@@ -216,7 +216,7 @@ def stats(sl, bm=None, tol=0.06):
     screen = {}
     for s in shots:
         for c in s.get("characters") or []:
-            screen[c] = screen.get(c, 0.0) + float(s.get("dur", 0) or 0)
+            screen[c] = screen.get(c, 0.0) + fk.dur_of(s)
     if screen:
         out.append("")
         whole = total or 1.0                       # no shot has a duration yet: every share is 0%
@@ -278,7 +278,7 @@ def retime(sl, bm, fps=None):
     for s, p in zip(shots, ps):
         t1 = round(p["end"] * fps)
         new = (t1 - t0) / fps
-        old = float(s.get("dur", 0) or 0)
+        old = fk.dur_of(s)
         s["dur"] = round(new, 4)
         s["cut"] = p["cut"]
         changes.append((s.get("id"), old, new, p["cut"]))
