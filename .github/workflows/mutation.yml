@@ -1,0 +1,75 @@
+name: mutation
+
+# Mutation testing of the tools (docs/mutation-testing.md). It runs once a week and on request, never on a push, so
+# it does not slow ci down. The changes are shared among eight jobs, five at a time. The last job puts the outcomes
+# together and fails if the score is under the floor in the Makefile.
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "41 4 * * 2"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mutation-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  part:
+    name: part ${{ matrix.part }} of 8
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    strategy:
+      fail-fast: false
+      max-parallel: 5
+      matrix:
+        part: [1, 2, 3, 4, 5, 6, 7, 8]
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - name: Test one part of the changes
+        run: make mutation MUTATION_WORKERS=4 MUTATION_FLAGS="--part ${{ matrix.part }}/8"
+
+      - name: Hand the outcomes on
+        uses: actions/upload-artifact@v7
+        with:
+          name: part-${{ matrix.part }}
+          path: .mutation/part-*.json
+          include-hidden-files: true
+          if-no-files-found: error
+
+  score:
+    name: score
+    needs: part
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: part-*
+          path: parts
+
+      - name: Put the parts together and check the score
+        run: make mutation MUTATION_FLAGS="--merge parts"
+
+      - name: Keep the report
+        if: always()
+        uses: actions/upload-artifact@v7
+        with:
+          name: mutation-report
+          path: |
+            .mutation/report.txt
+            .mutation/results.json
+          include-hidden-files: true
+          if-no-files-found: warn

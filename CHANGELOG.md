@@ -2,6 +2,32 @@
 
 Every release, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
+## Unreleased
+
+### Added
+
+- [CONTRIBUTING.md](CONTRIBUTING.md): how to set up a clone, where things are, what each test suite needs, what CI runs and what a change needs before it is merged.
+- The tools are mutation-tested. `make mutation` changes them one small step at a time and runs the tests against every change; [docs/mutation-testing.md](docs/mutation-testing.md) has the scope, the score and the reason for every change the tests do not catch. A workflow runs it once a week and on request, and fails if the score drops. Because a changed tool can delete files, the tests run only inside a bubblewrap sandbox on your own machine, and `make sandbox-check` proves that it holds.
+- The test suite grew from 56 tests to 198, written against the changes the first mutation run let through: every price, gate, finding and cut plan worked by hand, the beat tracker's parts one by one, the module the tools share, and what the installer must leave alone.
+
+### Changed
+
+- `budget.reserve_pct` in `production.yaml` is now the reserve everywhere. `budget.py --production` ignored it and used the price table's, and `production.py` showed 5% in `status` and `spend` when the key was missing, while its story gate used the price table's. The order is `--reserve` on the command line, then the production, then the price table, then 5%.
+- The installers replace or remove a folder only if it is directly inside the skills folder, is not a link, and carries the installer's marker. The marker alone used to be enough.
+
+### Fixed
+
+- `shotlist.py validate` stopped with a traceback on the two mistakes it is there to report: a duration that is not a number, such as `dur: 4s`, and a file that is not a shot list at all.
+- `shotlist.py stats` stopped with a traceback on a list with characters or narration and no durations yet.
+- A time just under a full minute printed as `0:60.0`. It is now `1:00.0`.
+- The newest version of a painting is used when the first one has no number: with `s04.png` and `s04-v2.png` in the folder, the tools picked `s04.png`.
+- `archive.py build --require` counted an indented comment in the list of required files as one more required file that is there.
+- `archive.py verify` stopped with a traceback on a damaged line in `MANIFEST.sha256`. It now reports the manifest as changed, or names the line.
+- `archive.py verify` on a pack without its `manifest.json` added "the build recorded missing deliverables", though there was no record to read it from.
+- An empty `budget:` or `stages:` key in `production.yaml` stopped `production.py`, and an empty `budget:` stopped `budget.py`, with a traceback. An empty key now means the same as a missing one.
+- `install.py` stopped with a traceback when a `forge-*` entry in the skills folder was a dead link, or a link to a folder with the marker. It now leaves the link alone and says so.
+- The score skill's reference said that `tempo.bpm` comes from the median beat interval. It is the median slope of beat time against beat number.
+
 ## 2.1.0 (2026-12-24)
 
 ### Added

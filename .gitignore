@@ -3,6 +3,8 @@ __pycache__/
 *.pyc
 .pytest_cache/
 .DS_Store
+# work files of make mutation
+.mutation/
 # what the worked example writes when you run its sessions in place
 examples/*/score/
 examples/*/out/

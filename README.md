@@ -310,11 +310,11 @@ One command runs everything CI runs except the external link check: `make verify
 
 | Suite | Count | Command |
 | --- | --- | --- |
-| Tool tests: state file and gates, pricing, shot list, beat tracker, ledger and prompt lint, contact sheet, archive | 54 tests | `python3 -m pytest -q tests` |
+| Tool tests: state file and gates, pricing, shot list, beat tracker, ledger and prompt lint, contact sheet, archive; and what the installer leaves alone | 196 tests | `python3 -m pytest -q tests` |
 | Of those, the beat tracker against signals of known tempo and beat times | 17 tests | `python3 -m pytest -q tests/test_beatmap.py` |
 | Every terminal session shown in the documentation, run again and compared | 2 tests over 13 sessions | `python3 -m pytest -q tests/test_readme_sessions.py` |
-| All 56 tests again without pytest | 56 tests | `python3 tests/run_tests.py` |
-| Docs: every relative link, anchor and image, the README images and their generator, size budgets, no machine paths or private addresses | 45 Markdown files | `python3 scripts/check_docs.py` |
+| All 198 tests again without pytest | 198 tests | `python3 tests/run_tests.py` |
+| Docs: every relative link, anchor and image, the README images and their generator, size budgets, no machine paths or private addresses | 47 Markdown files | `python3 scripts/check_docs.py` |
 | Installer: nine skills into a throwaway home folder, the tools run from there, and out again | 2 installers | `make install-check` |
 | Lint: every Python file compiles, shellcheck, markdownlint | | `make lint` |
 | External links (CI only) | | lychee |
@@ -333,7 +333,7 @@ CI runs the tests on Python 3.10 with the oldest versions of the dependencies th
 
 ## Security, changelog, licence
 
-Reporting a vulnerability: [SECURITY.md](SECURITY.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md). Issues and pull requests are welcome: run `make verify` first, and change a rule in its skill and in [docs/method.md](docs/method.md) together.
+Reporting a vulnerability: [SECURITY.md](SECURITY.md). What changed in each version: [CHANGELOG.md](CHANGELOG.md). Issues and pull requests are welcome: [CONTRIBUTING.md](CONTRIBUTING.md) says how to set up a clone, run the tests and send a change.
 
 MIT, see [LICENSE](LICENSE). The film artwork, frames, pages, music and stories shown in `docs/` are not covered by it: see [NOTICE](NOTICE).
 
