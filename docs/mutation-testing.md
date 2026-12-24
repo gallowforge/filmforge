@@ -63,7 +63,7 @@ proves it. It plants a change that deletes the home folder, `/tmp`, the checkout
 | First run, 56 tests | 4,087 | 1,965 | 8 | 2,114 | 48.3% |
 | Now, 198 tests | 4,092 | 3,805 | 6 | 281 | **93.1%** |
 
-The score is the share of mutants that were caught, by a failed test or by the time limit. The six that ran out of time are all loops that no longer end. By module:
+The score is the share of mutants that were caught, by a failed test or by the time limit. The six that ran out of time are all loops that no longer end. Two more endless loops also fill the memory, so on another machine they may hit the time limit first; on GitHub the row reads 3,803 and 8, with the same 281 survivors. By module:
 
 | Module | Mutants | Survived | First score | Score now |
 | --- | --- | --- | --- | --- |
