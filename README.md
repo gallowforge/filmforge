@@ -337,4 +337,4 @@ Reporting a vulnerability: [SECURITY.md](SECURITY.md). What changed in each vers
 
 MIT, see [LICENSE](LICENSE). The film artwork, frames, pages, music and stories shown in `docs/` are not covered by it: see [NOTICE](NOTICE).
 
-Made by Ali Husain: [gallowforge.github.io](https://gallowforge.github.io).
+Made by Ali Husain: [gallowforge.dev](https://gallowforge.dev).
