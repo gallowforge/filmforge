@@ -9,8 +9,9 @@ config/ and the templates in templates/, so every skill can run every check from
   python3 install.py --dry-run             # show what would happen
   python3 install.py --uninstall           # remove only the forge-* folders this installer created
 
-Safety: a folder is replaced only if it carries this installer's marker (.forge-engine). Any other folder with the
-same name is left alone and reported. Nothing outside the forge-* folders is touched.
+Safety: a folder is replaced or removed only if it is directly inside the skills folder, is a real folder and not a
+link, and carries this installer's marker (.forge-engine). Anything else with the same name is left alone and
+reported. Nothing outside the forge-* folders is touched.
 """
 import argparse
 import json
@@ -27,19 +28,35 @@ def skills():
     return sorted(d for d in os.listdir(base) if d.startswith("forge-") and os.path.exists(os.path.join(base, d, "SKILL.md")))
 
 
-def owned(path):
-    return os.path.exists(os.path.join(path, MARKER))
+def not_ours(dst, dest):
+    """Why this installer must keep its hands off dst, or None if dst is free or a folder it made itself."""
+    if os.path.islink(dst):
+        return "it is a link"
+    if os.path.realpath(dst) != os.path.join(os.path.realpath(dest), os.path.basename(dst)):
+        return f"it is not directly inside {dest}"
+    if os.path.exists(dst) and not (os.path.isdir(dst) and os.path.isfile(os.path.join(dst, MARKER))):
+        return "it was not made by this installer"
+    return None
+
+
+def remove(dst, dest):
+    """The only place that deletes anything, so the check is made here once more."""
+    why = not_ours(dst, dest)
+    if why:
+        raise SystemExit(f"install.py: will not remove {dst}: {why}")
+    shutil.rmtree(dst)
 
 
 def install_one(name, dest, dry):
     src = os.path.join(HERE, "skills", name)
     dst = os.path.join(dest, name)
-    if os.path.exists(dst) and not owned(dst):
-        return f"skipped {dst}: exists and was not made by this installer"
+    why = not_ours(dst, dest)
+    if why:
+        return f"skipped {dst}: {why}"
     if dry:
         return f"would install {dst}"
     if os.path.exists(dst):
-        shutil.rmtree(dst)
+        remove(dst, dest)
     os.makedirs(dst)
     shutil.copy2(os.path.join(src, "SKILL.md"), dst)
     if os.path.isdir(os.path.join(src, "references")):
@@ -69,12 +86,13 @@ def main(argv=None):
     for name in skills():
         dst = os.path.join(a.dest, name)
         if a.uninstall:
-            if owned(dst):
-                if not a.dry_run:
-                    shutil.rmtree(dst)
-                print(("would remove " if a.dry_run else "removed ") + dst)
+            why = not_ours(dst, a.dest)
+            if why:
+                print(f"left {dst}: {why}")
             elif os.path.exists(dst):
-                print(f"left {dst}: not made by this installer")
+                if not a.dry_run:
+                    remove(dst, a.dest)
+                print(("would remove " if a.dry_run else "removed ") + dst)
             continue
         print(install_one(name, a.dest, a.dry_run))
     return 0

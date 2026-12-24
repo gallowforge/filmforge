@@ -8,7 +8,8 @@
 #
 # Each skill lands self-contained: SKILL.md and references/, the tools as scripts/, the price table in config/ and
 # the templates in templates/, so every command in a skill runs from the skill's own folder. A folder is replaced
-# only if it carries this installer's marker (.forge-engine); nothing outside the forge-* folders is touched.
+# or removed only if it is a real folder, not a link, and carries this installer's marker (.forge-engine); nothing
+# outside the forge-* folders is touched.
 # The copying is done by install.py (also usable on its own, e.g. on Windows); this script adds the checks.
 set -euo pipefail
 HERE=$(cd "$(dirname "$0")" && pwd)
@@ -38,6 +39,10 @@ n=0
 case "$dest" in /*) ;; *) dest="$PWD/$dest" ;; esac
 for skill in "$HERE"/skills/forge-*/; do
   name=$(basename "$skill")
+  if [ -L "$dest/$name" ]; then
+    echo "install.sh: $dest/$name was left alone: it is a link. Move it aside, then run again." >&2
+    exit 1
+  fi
   if [ -d "$dest/$name" ] && [ ! -f "$dest/$name/.forge-engine" ]; then
     echo "install.sh: $dest/$name was left alone: it was not made by this installer. Move it aside, then run again." >&2
     exit 1

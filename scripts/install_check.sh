@@ -7,7 +7,7 @@
 # Each installer runs with HOME pointed at a new empty folder, so nothing in the real home folder is touched. For
 # each one: nine skills land, every skill is self-contained, the tools run from the installed copy on a film made
 # from the installed templates (no path into this repository), a folder the installer did not make is neither
-# replaced nor removed, and the uninstall takes away exactly what was installed.
+# replaced nor removed, a link is not followed, and the uninstall takes away exactly what was installed.
 # The work folder is left in place for you to look at; it holds a few empty folders and one note by the end.
 set -euo pipefail
 ROOT=$(cd "$(dirname "$0")/.." && pwd)
@@ -27,6 +27,7 @@ fail() { echo "install_check.sh: $*" >&2; exit 1; }
 
 check() {    # check NAME COMMAND...: one installer, in its own empty home
   local name=$1 home="$WORK/$1/home" film="$WORK/$1/film" other="$WORK/$1/other"
+  local linked="$WORK/$1/linked" target="$WORK/$1/target"
   shift
   mkdir -p "$home" "$film" "$other/forge-story"
   HOME="$home" PYTHON="$PY" "$@" > "$WORK/$name.log"
@@ -57,6 +58,15 @@ check() {    # check NAME COMMAND...: one installer, in its own empty home
   "$PY" "$ROOT/install.py" --dest "$other" --uninstall > /dev/null
   [ -f "$other/forge-story/note.txt" ] || fail "$name: removed a folder it did not make"
   [ "$(find "$other" -mindepth 1 -maxdepth 1 | wc -l)" -eq 1 ] || fail "$name: uninstall left its own folders behind"
+
+  # a link is left alone too, even when it points at a folder that carries the marker
+  mkdir -p "$linked" "$target"
+  echo '{}' > "$target/.forge-engine"
+  ln -s "$target" "$linked/forge-story"
+  HOME="$home" PYTHON="$PY" "$@" --dest "$linked" > /dev/null 2>&1 || true    # install.sh says so and exits with 1
+  HOME="$home" PYTHON="$PY" "$@" --dest "$linked" --uninstall > /dev/null
+  [ "$(ls -A "$target")" = .forge-engine ] || fail "$name: followed a link out of the skills folder"
+  [ "$(ls -A "$linked")" = forge-story ] || fail "$name: removed a link, or left its own folders beside it"
 
   HOME="$home" PYTHON="$PY" "$@" --uninstall > /dev/null
   [ -z "$(ls -A "$skills")" ] || fail "$name: uninstall left files behind"
