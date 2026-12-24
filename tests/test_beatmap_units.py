@@ -394,6 +394,9 @@ def test_boundaries_are_the_peaks_of_the_novelty_curve():
         limit = max(0.25, nov.mean() + nov.std() / 2)
         want = [i for i in range(1, n - 1) if nov[i] >= limit and all(nov[i] >= v for v in nov[max(0, i - meter):i + meter + 1])]
         assert [i for i, _ in peaks] == want and [s for _, s in peaks] == [nov[i] for i in want], k
+    # four sections of three beats in bars of two: a change three beats from a stronger one is still a boundary
+    sections = np.repeat(np.eye(4), 3, axis=0)
+    assert [i for i, _ in B.novelty_boundaries(sections, None, 2)[0]] == [3, 6, 9]
     change = np.array([[1.0, 0]] * 7 + [[0, 1.0]] * 9)
     assert not B.novelty_boundaries(change[:15], None, 4)[1].any() and B.novelty_boundaries(change, None, 4)[1].max() == 1
 
@@ -420,10 +423,17 @@ def test_the_places_a_cut_may_land():
     assert B.candidates(_music(beats=[3.03, 2.98]), 0, 20)[0].tolist() == [3.03]
     assert B.candidates(_music(beats=[2.98, 3.03]), 0, 20)[0].tolist() == [2.98]
     assert B.candidates(_music(beats=[3.04, 2.99]), 0, 20)[0].tolist() == [3.04]    # on either side of a 60 ms step
-    # a phrase is timed by the beat or the bar line near it
+    # a phrase or a silence is timed by the beat or the bar line near it
     for kind in ("beats", "downbeats"):
-        an = _music(boundaries=[{"t": 5.0, "kind": "novelty"}], **{kind: [5.02]})
-        assert B.candidates(an, 0, 20)[0].tolist() == [5.02] and B.candidates(an, 0, 20)[1] == ["phrase"], kind
+        for edge, name in (("novelty", "phrase"), ("silence-start", "silence"), ("silence-end", "silence")):
+            an = _music(boundaries=[{"t": 5.0, "kind": edge}], **{kind: [5.02]})
+            assert B.candidates(an, 0, 20)[0].tolist() == [5.02] and B.candidates(an, 0, 20)[1] == [name], (kind, edge)
+    # of two equally exact events the first keeps its time: a hit and another attack, a phrase and a silence
+    an = _music(hits=[[6.0, 0.7]], onsets=[[6.02, 0.9]])
+    assert B.candidates(an, 0, 20)[0].tolist() == [6.0] and B.candidates(an, 0, 20)[1] == ["hit"]
+    for edges in (("novelty", "silence-start"), ("silence-start", "novelty")):
+        an = _music(boundaries=[{"t": 5.0, "kind": edges[0]}, {"t": 5.02, "kind": edges[1]}])
+        assert B.candidates(an, 0, 20)[0].tolist() == [5.0] and B.candidates(an, 0, 20)[1] == ["phrase"], edges
     at_limit = B.candidates(_music(hits=[[0.12, 1.0]]), 0, 20, [0.24])
     assert at_limit[0].tolist() == [0.12]                                            # exactly 120 ms away is near enough
     assert B.candidates(_music(beats=[0.001, 0.0011, 19.999, 19.9989]), 0, 20)[0].tolist() == [0.0011, 19.9989]

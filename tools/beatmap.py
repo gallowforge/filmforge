@@ -159,7 +159,6 @@ def estimate_tempo(oenv, hint=90.0, lo=40.0, hi=220.0):
         return acf[i] * (1 - fr) + acf[i + 1] * fr
 
     bpms = np.arange(lo, hi + 0.01, 0.25)
-    raw = np.array([acf_at(60.0 * FPS / b) for b in bpms])
     comb = np.array([acf_at(60.0 * FPS / b) + 0.5 * acf_at(2 * 60.0 * FPS / b) + 0.25 * acf_at(4 * 60.0 * FPS / b)
                      for b in bpms])
     prior = np.exp(-0.5 * (np.log2(bpms / hint) / 1.0) ** 2)
