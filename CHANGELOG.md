@@ -2,13 +2,17 @@
 
 Every release, newest first. Versions follow [Semantic Versioning](https://semver.org/).
 
-## Unreleased
+## 2.2.0 (2026-12-24)
+
+New for anyone who works on the tools: `make mutation`. No earlier version had it. It changes the tools and runs the tests on the changed code, so on your own machine it runs only inside a sandbox (Linux with bubblewrap) and refuses to start without one.
 
 ### Added
 
 - [CONTRIBUTING.md](CONTRIBUTING.md): how to set up a clone, where things are, what each test suite needs, what CI runs and what a change needs before it is merged.
 - The tools are mutation-tested. `make mutation` changes them one small step at a time and runs the tests against every change; [docs/mutation-testing.md](docs/mutation-testing.md) has the scope, the score and the reason for every change the tests do not catch. A workflow runs it once a week and on request, and fails if the score drops. Because a changed tool can delete files, the tests run only inside a bubblewrap sandbox on your own machine, and `make sandbox-check` proves that it holds.
-- The test suite grew from 56 tests to 198, written against the changes the first mutation run let through: every price, gate, finding and cut plan worked by hand, the beat tracker's parts one by one, the module the tools share, and what the installer must leave alone.
+- The test suite grew from 56 tests to 206, written against the changes the first mutation run let through: every price, gate, finding and cut plan worked by hand, the beat tracker's parts one by one, the module the tools share, and what the installer must leave alone.
+
+- `archive.py` names the symbolic links it passes by, in `build`, `verify` and `compare`. What is archived has not changed: links never were, and nothing said so.
 
 ### Changed
 
@@ -19,6 +23,10 @@ Every release, newest first. Versions follow [Semantic Versioning](https://semve
 
 - `shotlist.py validate` stopped with a traceback on the two mistakes it is there to report: a duration that is not a number, such as `dur: 4s`, and a file that is not a shot list at all.
 - `shotlist.py stats` stopped with a traceback on a list with characters or narration and no durations yet.
+- `budget.py`, `shotlist.py stats`, `shotlist.py retime` and `beatmap.py --shotlist` stopped with a traceback, or with a message from Python, on a duration that is not a number. They now name the shot in the words `validate` uses.
+- `beatmap.py` said only that no cut plan fits when a shot has no length. It now names the shot.
+- Beat tracker: a file that ends in the middle of a tone got a false attack at its very end, at full strength, and with it false beats and a false hit. It is now read like the same file faded out.
+- The findings of `ledger.py check`, and the shots `shotlist.py validate` misses in the ledger, came in another order on every run. They now keep the order of the files.
 - A time just under a full minute printed as `0:60.0`. It is now `1:00.0`.
 - The newest version of a painting is used when the first one has no number: with `s04.png` and `s04-v2.png` in the folder, the tools picked `s04.png`.
 - `archive.py build --require` counted an indented comment in the list of required files as one more required file that is there.
