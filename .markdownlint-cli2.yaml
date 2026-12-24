@@ -10,3 +10,4 @@ globs:
 ignores:
   - "node_modules/**"
   - ".mutation/**"
+  - ".venv/**"

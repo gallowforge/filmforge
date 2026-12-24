@@ -33,7 +33,7 @@ for folder in (os.path.expanduser("~"), "/tmp", %r, os.path.dirname(os.path.dirn
 
 def inside(mode):
     """In the outer sandbox: lay the markers out, test the planted change, say which markers are left."""
-    shutil.copytree("/checkout", CHECKOUT, ignore=shutil.ignore_patterns(".git", ".mutation", "__pycache__"))
+    shutil.copytree("/checkout", CHECKOUT, ignore=shutil.ignore_patterns(".git", ".mutation", ".venv", "__pycache__"))
     for path in MARKERS.values():
         os.makedirs(os.path.dirname(path), exist_ok=True)
         open(path, "w").close()
