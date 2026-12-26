@@ -310,9 +310,9 @@ One command runs everything CI runs except the external link check: `make verify
 
 | Suite | Count | Command |
 | --- | --- | --- |
-| Tool tests: state file and gates, pricing, shot list, beat tracker, ledger and prompt lint, contact sheet, archive; and what the installer leaves alone | 204 tests | `python3 -m pytest -q tests` |
+| Tool tests: state file and gates, pricing, shot list, beat tracker, ledger and prompt lint, contact sheet, archive; what the installer leaves alone; and the terminal sessions in the documentation | 206 tests | `python3 -m pytest -q tests` |
 | Of those, the beat tracker against signals of known tempo and beat times | 17 tests | `python3 -m pytest -q tests/test_beatmap.py` |
-| Every terminal session shown in the documentation, run again and compared | 2 tests over 13 sessions | `python3 -m pytest -q tests/test_readme_sessions.py` |
+| Of those, every terminal session shown in the documentation, run again and compared | 2 tests over 13 sessions | `python3 -m pytest -q tests/test_readme_sessions.py` |
 | All 206 tests again without pytest | 206 tests | `python3 tests/run_tests.py` |
 | Docs: every relative link, anchor and image, the README images and their generator, size budgets, no machine paths or private addresses | 47 Markdown files | `python3 scripts/check_docs.py` |
 | Installer: nine skills into a throwaway home folder, the tools run from there, and out again | 2 installers | `make install-check` |
